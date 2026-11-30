@@ -29,6 +29,7 @@ from ..const import (
     EVENT_ATTR_ENTITY_ID,
     EVENT_ATTR_PRESET,
     EVENT_EFFECT_ACTIVATED,
+    H1_MODELS,
     MODEL_T1_STRIP,
     PRESET_TYPE_SEGMENT_PATTERN,
     brightness_percent_to_device,
@@ -63,6 +64,18 @@ from ._helpers import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _preset_allows_model(allowed_device_types: list[str], model_id: str) -> bool:
+    """Whether a segment preset made for allowed_device_types fits model_id.
+
+    The H1 Outdoor Lights take the T1 Strip's patterns: both are a line of
+    individually addressable segments, and patterns are mapped by segment
+    number.
+    """
+    if model_id in allowed_device_types:
+        return True
+    return model_id in H1_MODELS and MODEL_T1_STRIP in allowed_device_types
 
 async def handle_set_segment_pattern(hass: HomeAssistant, call: ServiceCall) -> None:
     """Handle set_segment_pattern service call."""
@@ -146,7 +159,7 @@ async def handle_set_segment_pattern(hass: HomeAssistant, call: ServiceCall) -> 
         # Validate preset is compatible with device type if using preset
         if preset_data and "device_types" in preset_data:
             allowed_device_types = preset_data["device_types"]
-            if aqara_device.model_id not in allowed_device_types:
+            if not _preset_allows_model(allowed_device_types, aqara_device.model_id):
                 preset_name = preset_data.get("name", preset)
                 raise ServiceValidationError(
                     translation_domain=DOMAIN,

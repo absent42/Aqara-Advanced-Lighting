@@ -90,7 +90,63 @@ export const DEVICE_LABELS: Record<string, string> = {
   t1: 'T1 (20 segments)',
   t1m: 'T1M (26 segments)',
   t1_strip: 'T1 Strip (up to 50 segments)',
+  h1_outdoor: 'H1 Outdoor Lights (35 pods)',
 };
+
+/**
+ * H1 Outdoor Lights dynamic effects (exact backend values), in display order.
+ */
+export const H1_EFFECTS: string[] = [
+  'breathing', 'candlelight', 'colorful', 'gradient', 'alternate_breathing',
+  'forward_flow', 'reverse_flow', 'jump', 'celebration', 'bidirectional_celebration',
+  'chase', 'reverse_chase', 'starry', 'bounce', 'meteor', 'reverse_meteor', 'stack',
+];
+
+/**
+ * Icon file (in frontend/icons) for effects that have no icon of their own.
+ * Effects not listed here use `<effect>.svg` directly.
+ */
+const EFFECT_ICON_ALIASES: Record<string, string> = {
+  colorful: 'rainbow',
+  gradient: 'fading',
+  alternate_breathing: 'breathing',
+  forward_flow: 'flow1',
+  reverse_flow: 'flow2',
+  jump: 'hopping',
+  celebration: 'flash',
+  bidirectional_celebration: 'flash',
+  chase: 'chasing',
+  reverse_chase: 'chasing',
+  starry: 'flicker',
+  bounce: 'wave',
+  meteor: 'dash',
+  reverse_meteor: 'dash',
+  stack: 'rolling',
+};
+
+/** Icon filename (without directory) for a dynamic effect value. */
+export function effectIconFile(effect: string): string {
+  return `${EFFECT_ICON_ALIASES[effect] ?? effect}.svg`;
+}
+
+/** Default and maximum pod counts for H1 Permanent Outdoor Lights. */
+export const H1_DEFAULT_SEGMENT_COUNT = 35;
+export const H1_MAX_SEGMENT_COUNT = 64;
+
+/**
+ * Clamp a backend-reported H1 segment_count to the valid pod range,
+ * falling back to the default when missing or invalid.
+ */
+export function normalizeH1SegmentCount(count: unknown): number {
+  const n = typeof count === 'number' ? Math.floor(count) : NaN;
+  if (!Number.isFinite(n) || n < 1) return H1_DEFAULT_SEGMENT_COUNT;
+  return Math.min(n, H1_MAX_SEGMENT_COUNT);
+}
+
+/** Device-type option label for H1 Outdoor Lights with a pod count. */
+export function h1DeviceLabel(podCount: number): string {
+  return `H1 Outdoor Lights (${podCount} pods)`;
+}
 
 /** Human-readable labels for all device types (including non-segment). */
 export const ALL_DEVICE_LABELS: Record<string, string> = {

@@ -28,10 +28,24 @@ describe('getCapabilityFlags', () => {
     expect(flags.hasT1M).toBe(true);
   });
 
-  it('enables music sync only for t1_strip', () => {
+  it('enables music sync only for t1_strip and h1_outdoor', () => {
     expect(getCapabilityFlags(['t1_strip']).showMusicSync).toBe(true);
+    expect(getCapabilityFlags(['h1_outdoor']).showMusicSync).toBe(true);
     expect(getCapabilityFlags(['t1m']).showMusicSync).toBe(false);
     expect(getCapabilityFlags(['t2_bulb']).showMusicSync).toBe(false);
+  });
+
+  it('enables effects, segment, CCT and scene flags for h1_outdoor', () => {
+    const flags = getCapabilityFlags(['h1_outdoor']);
+    expect(flags.showDynamicEffects).toBe(true);
+    expect(flags.showSegmentPatterns).toBe(true);
+    expect(flags.showSegmentSequences).toBe(true);
+    expect(flags.showCCTSequences).toBe(true);
+    expect(flags.showDynamicScenes).toBe(true);
+    expect(flags.hasH1Outdoor).toBe(true);
+    expect(flags.hasT1Strip).toBe(false);
+    expect(flags.hasT1M).toBe(false);
+    expect(getCapabilityFlags(['t1_strip']).hasH1Outdoor).toBe(false);
   });
 
   it('enables CCT for generic_cct only', () => {
@@ -57,6 +71,7 @@ describe('isPresetCompatible', () => {
     expect(isPresetCompatible(ref('effect'), ['t2_bulb'])).toBe(true);
     expect(isPresetCompatible(ref('effect'), ['t1m'])).toBe(true);
     expect(isPresetCompatible(ref('effect'), ['t1_strip'])).toBe(true);
+    expect(isPresetCompatible(ref('effect'), ['h1_outdoor'])).toBe(true);
     expect(isPresetCompatible(ref('effect'), ['generic_rgb'])).toBe(false);
     expect(isPresetCompatible(ref('effect'), ['t2_cct'])).toBe(false);
     expect(isPresetCompatible(ref('effect'), ['generic_cct'])).toBe(false);
@@ -65,7 +80,28 @@ describe('isPresetCompatible', () => {
   it('segment_pattern requires segment-capable device', () => {
     expect(isPresetCompatible(ref('segment_pattern'), ['t1m'])).toBe(true);
     expect(isPresetCompatible(ref('segment_pattern'), ['t1_strip'])).toBe(true);
+    expect(isPresetCompatible(ref('segment_pattern'), ['h1_outdoor'])).toBe(true);
+    expect(isPresetCompatible(ref('segment_sequence'), ['h1_outdoor'])).toBe(true);
     expect(isPresetCompatible(ref('segment_pattern'), ['t2_bulb'])).toBe(false);
+  });
+
+  it('matches h1_outdoor-tagged presets only against h1_outdoor selections', () => {
+    expect(isPresetCompatible(ref('effect'), ['h1_outdoor'], 'h1_outdoor')).toBe(true);
+    expect(isPresetCompatible(ref('segment_pattern'), ['h1_outdoor'], 'h1_outdoor')).toBe(true);
+    expect(isPresetCompatible(ref('segment_sequence'), ['h1_outdoor'], 'h1_outdoor')).toBe(true);
+    expect(isPresetCompatible(ref('effect'), ['t1_strip'], 'h1_outdoor')).toBe(false);
+    expect(isPresetCompatible(ref('segment_pattern'), ['t1_strip'], 'h1_outdoor')).toBe(false);
+    // T1 Strip presets are not offered for an H1-only selection
+    expect(isPresetCompatible(ref('effect'), ['h1_outdoor'], 't1_strip')).toBe(false);
+    expect(isPresetCompatible(ref('segment_pattern'), ['h1_outdoor'], 't1_strip')).toBe(false);
+    // Mixed selection keeps both
+    expect(isPresetCompatible(ref('effect'), ['h1_outdoor', 't1_strip'], 'h1_outdoor')).toBe(true);
+    expect(isPresetCompatible(ref('effect'), ['h1_outdoor', 't1_strip'], 't1_strip')).toBe(true);
+  });
+
+  it('allows generic CCT sequences and dynamic scenes on h1_outdoor', () => {
+    expect(isPresetCompatible(ref('cct_sequence'), ['h1_outdoor'])).toBe(true);
+    expect(isPresetCompatible(ref('dynamic_scene'), ['h1_outdoor'])).toBe(true);
   });
 
   it('respects per-preset deviceType when provided', () => {

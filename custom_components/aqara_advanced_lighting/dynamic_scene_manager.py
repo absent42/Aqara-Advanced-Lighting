@@ -42,7 +42,7 @@ from .const import (
     MIN_AUDIO_SENSITIVITY,
     MIN_COLOR_TEMP_KELVIN,
     MIN_TRANSITION_STEPS,
-    MODEL_T1_STRIP,
+    MUSIC_SYNC_MODELS,
     OverrideAttributes,
     SEQUENCE_TYPE_DYNAMIC_SCENE,
     SERVICE_SET_MUSIC_SYNC,
@@ -596,7 +596,7 @@ class DynamicSceneManager:
 
         # Deactivate on-device audio if this entity was using it
         model_id = get_entity_model_id(self.hass, entity_id)
-        if model_id == MODEL_T1_STRIP:
+        if model_id in MUSIC_SYNC_MODELS:
             await self._deactivate_music_sync(entity_id)
         else:
             entity_audio_config = self._get_entity_audio_config()
@@ -1758,7 +1758,7 @@ class DynamicSceneManager:
 
         for eid in scene_state.entity_ids:
             model_id = get_entity_model_id(self.hass, eid)
-            if model_id == MODEL_T1_STRIP:
+            if model_id in MUSIC_SYNC_MODELS:
                 on_device_entities.append(eid)
             elif eid in entity_audio_config and entity_audio_config[eid].get(
                 CONF_AUDIO_ON_SERVICE

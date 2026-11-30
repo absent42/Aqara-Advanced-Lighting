@@ -47,6 +47,7 @@ from ..const import (
     EVENT_EFFECT_STOPPED,
     PRESET_TYPE_EFFECT,
     T2_RGB_MODELS,
+    H1_MODELS,
     brightness_percent_to_device,
 )
 from ..light_capabilities import (
@@ -414,6 +415,16 @@ async def handle_set_dynamic_effect(hass: HomeAssistant, call: ServiceCall) -> N
                 raise ServiceValidationError(
                     translation_domain=DOMAIN,
                     translation_key="audio_effect_t2_not_supported",
+                    translation_placeholders={
+                        "device": aqara_device.name,
+                    },
+                )
+            if aqara_device.model_id in H1_MODELS:
+                # Like the T2, the H1 has no live speed attribute: every speed
+                # change resends the whole effect.
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN,
+                    translation_key="audio_effect_h1_not_supported",
                     translation_placeholders={
                         "device": aqara_device.name,
                     },

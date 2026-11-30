@@ -16,7 +16,7 @@ from ..const import (
     EVENT_ATTR_SENSITIVITY,
     EVENT_MUSIC_SYNC_DISABLED,
     EVENT_MUSIC_SYNC_ENABLED,
-    MODEL_T1_STRIP,
+    MUSIC_SYNC_MODELS,
     MUSIC_SYNC_EFFECT_RANDOM,
     MUSIC_SYNC_SENSITIVITY_LOW,
 )
@@ -64,7 +64,7 @@ async def handle_set_music_sync(hass: HomeAssistant, call: ServiceCall) -> None:
             )
             continue
 
-        if aqara_device.model_id != MODEL_T1_STRIP:
+        if aqara_device.model_id not in MUSIC_SYNC_MODELS:
             raise ServiceValidationError(
                 translation_domain=DOMAIN,
                 translation_key="music_sync_t1_strip_only",

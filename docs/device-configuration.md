@@ -71,6 +71,15 @@ data:
 - Set T1 Strip length directly from the panel
 - Automatic segment count calculation (5 segments per meter)
 
+## H1 Outdoor Lights
+
+The Aqara Permanent Outdoor Lights H1 (`lumi.models.4447_6206`) are supported with the **ZHA** backend only; Zigbee2MQTT has no converter for their lighting cluster yet. No quirk is needed and no reconfiguration of the light.
+
+- **Segments are light pods.** Segment numbers run from 1 to 35 (the length of one string). Segment patterns, gradients, blocks and segment sequences address single pods; a pod set to black is switched off.
+- **Effects and patterns are previews.** The integration shows effects and segment patterns without saving them on the light, so trying many looks does not use the light's memory or its 32 preset slots. A preview stays until the next effect, pattern or colour change.
+- **Music sync** uses the light's built-in microphone with the Stretch, Pulse, Running and Blink effects.
+- **Radio requirement.** A per-pod pattern is several hundred bytes, longer than one Zigbee frame. The integration splits it with APS fragmentation, which is implemented for Silicon Labs (EmberZNet / bellows) coordinators such as the Home Assistant Yellow, SkyConnect and ZBT-1. On other coordinators, effects, short patterns and music sync work, but a pattern too long for one frame fails with an error. The fragmentation code uses bellows internals, because neither zigpy nor bellows has a public API for sending fragmented frames; if a bellows release changes them, long patterns fail the same way and nothing else is affected.
+
 ## Generic light settings
 
 CCT sequences and dynamic scenes work with any Home Assistant light entity, not just Aqara devices.

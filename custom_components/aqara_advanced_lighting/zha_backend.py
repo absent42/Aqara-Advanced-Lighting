@@ -9,17 +9,23 @@ Aqara manufacturer code automatically.
 
 import asyncio
 import logging
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.components.light import DOMAIN as LIGHT_DOMAIN
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.device_registry import CONNECTION_ZIGBEE
 
 from .const import (
     DOMAIN,
+    H1_MODELS,
+    H1_MUSIC_SYNC_EFFECTS,
+    H1_MUSIC_SYNC_SENSITIVITY,
     MODEL_FRIENDLY_NAMES,
+    MUSIC_SYNC_EFFECT_STRETCH,
     MODEL_T1M_20_SEGMENT,
     MODEL_T1M_26_SEGMENT,
     MODEL_T1_STRIP,
@@ -40,8 +46,10 @@ from .transition_utils import (
     make_service_apply_callback,
     turn_off_light,
 )
+from . import h1_protocol as h1p
+from .h1_client import H1Client, H1Error
 from .models import AqaraDevice, DynamicEffect, RGBColor, SegmentColor
-from .mqtt_backend import SUPPORTED_MODELS
+from .mqtt_backend import SUPPORTED_MODELS as _Z2M_SUPPORTED_MODELS
 from .segment_utils import parse_segment_range
 from .payload_builder import (
     build_effect_colors_payload,
@@ -104,6 +112,10 @@ EFFECT_ENUM_STRIP: dict[str, int] = {
     "dash": 7,
 }
 
+# ZHA supports everything the Z2M backend does plus the H1, which only has a
+# ZHA implementation (Aqara Lighting cluster 0xFC0F, see h1_protocol.py).
+SUPPORTED_MODELS = frozenset(_Z2M_SUPPORTED_MODELS) | H1_MODELS
+
 # Device family classification by model ID
 # T1M_MODELS is imported from const.py as a frozenset
 T1_STRIP_MODELS = {MODEL_T1_STRIP}
@@ -165,6 +177,8 @@ def _get_device_family(model_id: str) -> str | None:
         return "t2_bulb"
     if model_id in T2_CCT_MODELS:
         return "t2_cct"
+    if model_id in H1_MODELS:
+        return "h1"
     return None
 
 def _get_effect_enum(device_family: str) -> dict[str, int]:
@@ -189,7 +203,8 @@ def find_devices_without_aqara_quirk(gateway: Any) -> list[str]:
     missing: list[str] = []
     for ieee, device in gateway.devices.items():
         model_id = _resolve_zha_model(device)
-        if not model_id:
+        if not model_id or model_id in H1_MODELS:
+            # The H1 is driven through raw 0xFC0F frames and needs no quirk.
             continue
         endpoint = device.device.endpoints.get(DEFAULT_ENDPOINT)
         cluster = (
@@ -220,6 +235,12 @@ class ZHABackend:
         self._entity_controller = entity_controller
         self._entity_to_ieee: dict[str, str] = {}
         self._mapping_retry_task: asyncio.Task | None = None
+        # H1: Lighting-cluster client, last pod colours and last effect per IEEE.
+        # A pod pattern is always sent whole, so partial segment updates are
+        # merged into the remembered pattern.
+        self._h1 = H1Client(hass)
+        self._h1_pods: dict[str, list[h1p.PodColor]] = {}
+        self._h1_effects: dict[str, DynamicEffect] = {}
 
     # --- Lifecycle ---
 
@@ -681,6 +702,13 @@ class ZHABackend:
             _LOGGER.warning("No IEEE address for entity %s", entity_id)
             return
 
+        if self._is_h1(ieee_str):
+            # The H1 has no live speed attribute: resend the effect.
+            last = self._h1_effects.get(ieee_str)
+            if last is not None and last.effect_speed != speed:
+                await self._h1_send_effect(ieee_str, replace(last, effect_speed=speed))
+            return
+
         cluster = self._get_aqara_cluster(ieee_str)
         if not cluster:
             _LOGGER.error("Aqara cluster not found for speed write: %s", ieee_str)
@@ -715,6 +743,10 @@ class ZHABackend:
                 "Cannot send effect: unknown device family for model %s",
                 device.model_id,
             )
+            return
+
+        if device_family == "h1":
+            await self._h1_send_effect(ieee_str, effect)
             return
 
         effect_enum = _get_effect_enum(device_family)
@@ -786,6 +818,10 @@ class ZHABackend:
             context=context,
         )
 
+        ieee_str = self._entity_to_ieee.get(entity_id)
+        if ieee_str:
+            self._h1_forget(ieee_str)
+
         _LOGGER.debug("Stopped effect on %s by setting solid RGB color", entity_id)
 
     # --- Segments ---
@@ -812,6 +848,9 @@ class ZHABackend:
             return
 
         device_family = _get_device_family(device.model_id)
+        if device_family == "h1":
+            await self._h1_send_segments(entity_id, ieee_str, device.model_id, segments)
+            return
         if device_family not in ("t1m", "strip"):
             _LOGGER.warning(
                 "Segments not supported for device family %s", device_family
@@ -916,6 +955,10 @@ class ZHABackend:
             _LOGGER.warning("Cannot send music sync: entity %s not mapped", entity_id)
             return
 
+        if self._is_h1(ieee_str):
+            await self._h1_music_sync(ieee_str, enabled, sensitivity, effect)
+            return
+
         await self._write_cluster_attribute(
             ieee_str, ATTR_AUDIO_ENABLE, 1 if enabled else 0
         )
@@ -950,8 +993,151 @@ class ZHABackend:
             _LOGGER.warning("Cannot stop music sync: entity %s not mapped", entity_id)
             return
 
+        if self._is_h1(ieee_str):
+            await self._h1_music_sync(ieee_str, False, "", "")
+            return
+
         await self._write_cluster_attribute(ieee_str, ATTR_AUDIO_ENABLE, 0)
 
         _LOGGER.debug("Stopped music sync on %s", entity_id)
 
     # --- Device-specific ---
+
+    # --- H1 Outdoor Lights (Aqara Lighting cluster 0xFC0F) ---
+
+    def _is_h1(self, ieee_str: str) -> bool:
+        device = self.entry.runtime_data.aqara_devices.get(ieee_str)
+        return device is not None and device.model_id in H1_MODELS
+
+    def _h1_forget(self, ieee_str: str) -> None:
+        """The light no longer shows what we last sent it."""
+        self._h1_pods.pop(ieee_str, None)
+        self._h1_effects.pop(ieee_str, None)
+
+    @staticmethod
+    def _h1_failed(ieee_str: str, what: str, err: Exception) -> HomeAssistantError:
+        _LOGGER.error("H1 %s: %s failed: %s", ieee_str, what, err)
+        return HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="h1_command_failed",
+            translation_placeholders={"device": ieee_str, "action": what, "error": str(err)},
+        )
+
+    async def _h1_send_effect(self, ieee_str: str, effect: DynamicEffect) -> None:
+        """Preview a dynamic effect on the H1.
+
+        Preview shows the effect without writing it to the light's flash, so
+        effect changes (and speed changes, which resend the effect) do not
+        wear the light's storage or fill its 32 user-effect slots. It holds
+        until the next effect or a normal colour/brightness command.
+        """
+        colors = [h1p.pack_rgb(c.r, c.g, c.b) for c in effect.effect_colors]
+        if not colors:
+            colors = [h1p.pack_xy(0.4578, 0.4101)]  # warm white
+        self._h1_forget(ieee_str)
+        try:
+            payload = h1p.build_dynamic_effect(
+                effect.effect.value, effect.effect_speed, colors[: h1p.MAX_EFFECT_COLORS]
+            )
+            await self._h1.preview_effect(ieee_str, payload)
+        except (H1Error, h1p.H1ProtocolError, TimeoutError) as err:
+            raise self._h1_failed(ieee_str, f"effect {effect.effect.value}", err) from err
+        self._h1_effects[ieee_str] = effect
+        _LOGGER.debug(
+            "Sent H1 effect %s to %s (speed %d, %d colours)",
+            effect.effect.value, ieee_str, effect.effect_speed, len(colors),
+        )
+
+    def _h1_initial_pods(self, entity_id: str, count: int) -> list[h1p.PodColor]:
+        """Starting pattern when no pattern is showing: the light's current colour."""
+        color = h1p.pack_xy(0.4578, 0.4101)
+        state = self.hass.states.get(entity_id)
+        if state is not None and state.state == "on":
+            xy = state.attributes.get("xy_color")
+            if xy and len(xy) == 2:
+                color = h1p.pack_xy(float(xy[0]), float(xy[1]))
+        return [h1p.PodColor(color, 100)] * count
+
+    async def _h1_pattern_still_showing(self, ieee_str: str) -> bool:
+        """Whether our last pod pattern is still the light's preview.
+
+        Any other change (an effect, a stored preset, a plain colour from any
+        source) ends the preview, so the remembered pattern is only reused
+        while the light reports that it is previewing.
+        """
+        if ieee_str not in self._h1_pods:
+            return False
+        try:
+            state = await self._h1.read_attribute(ieee_str, h1p.ATTR_EFFECT_OPERATION_STATE)
+        except (H1Error, TimeoutError) as err:
+            _LOGGER.debug("H1 %s: could not read the effect state (%s)", ieee_str, err)
+            return False
+        return int(state) == h1p.OPERATION_PREVIEWING
+
+    async def _h1_send_segments(
+        self,
+        entity_id: str,
+        ieee_str: str,
+        model_id: str,
+        segments: list[SegmentColor],
+    ) -> None:
+        """Send a per-pod pattern to the H1 (pods not named keep their colour)."""
+        from .light_capabilities import get_segment_count
+
+        count = get_segment_count(model_id) or h1p.DEFAULT_POD_COUNT
+        updates: dict[int, h1p.PodColor] = {}
+        for sc in segments:
+            color = sc.color
+            if color.r == color.g == color.b == 0:
+                pod = h1p.PodColor(h1p.pack_rgb(0, 0, 0), 0)
+            else:
+                level = 100 if sc.brightness is None else round(sc.brightness * 100 / 255)
+                pod = h1p.PodColor(
+                    h1p.pack_rgb(color.r, color.g, color.b), max(1, min(100, level))
+                )
+            for number in parse_segment_range(sc.segment, count):
+                updates[number] = pod
+
+        if len(updates) < count and await self._h1_pattern_still_showing(ieee_str):
+            pods = list(self._h1_pods[ieee_str])
+        else:
+            pods = self._h1_initial_pods(entity_id, count)
+        pods = (pods + [pods[-1]] * count)[:count]
+        for number, pod in updates.items():
+            pods[number - 1] = pod
+
+        self._h1_forget(ieee_str)
+        try:
+            await self._h1.preview_effect(ieee_str, h1p.build_pod_pattern(pods))
+        except (H1Error, h1p.H1ProtocolError, TimeoutError) as err:
+            raise self._h1_failed(ieee_str, "pod pattern", err) from err
+        self._h1_pods[ieee_str] = pods
+        _LOGGER.debug("Sent H1 pod pattern to %s (%d pods)", entity_id, count)
+
+    async def _h1_music_sync(
+        self, ieee_str: str, enabled: bool, sensitivity: str, effect: str
+    ) -> None:
+        """Music sync (flow mode) on the H1's built-in microphone."""
+        self._h1_forget(ieee_str)
+        try:
+            if enabled:
+                if effect not in H1_MUSIC_SYNC_EFFECTS:
+                    effect = MUSIC_SYNC_EFFECT_STRETCH
+                await self._h1.write_attribute(
+                    ieee_str,
+                    h1p.ATTR_FLOW_MODE_SENSITIVITY,
+                    h1p.ZCL_UINT8,
+                    H1_MUSIC_SYNC_SENSITIVITY.get(sensitivity, 50),
+                )
+                await self._h1.write_attribute(
+                    ieee_str, h1p.ATTR_FLOW_MODE, h1p.ZCL_ENUM8, h1p.FLOW_MODES[effect]
+                )
+            await self._h1.write_attribute(
+                ieee_str, h1p.ATTR_ENABLE_FLOW_MODE, h1p.ZCL_BOOL, 1 if enabled else 0
+            )
+        except (H1Error, TimeoutError) as err:
+            raise self._h1_failed(ieee_str, "music sync", err) from err
+        _LOGGER.debug(
+            "H1 music sync on %s: enabled=%s effect=%s sensitivity=%s",
+            ieee_str, enabled, effect, sensitivity,
+        )

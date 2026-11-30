@@ -3,7 +3,7 @@ import { customElement, property, state } from 'lit/decorators.js';
 import { HomeAssistant, RGBColor, XYColor, SegmentColorEntry, UserSegmentPatternPreset, DeviceContext, PatternEditorDraft, Translations } from './types';
 import { xyToRgb, rgbToXy } from './color-utils';
 import { colorPickerStyles } from './styles/color-picker';
-import { DEVICE_LABELS, DEFAULT_PALETTE, editorFormStyles, localize } from './editor-constants';
+import { DEVICE_LABELS, DEFAULT_PALETTE, H1_DEFAULT_SEGMENT_COUNT, editorFormStyles, h1DeviceLabel, localize } from './editor-constants';
 import { adoptThumbnail, discardUnsaved } from './thumbnail-lifecycle';
 
 // Segment counts per device type
@@ -11,6 +11,7 @@ const SEGMENT_COUNTS: Record<string, number> = {
   t1: 20,
   t1m: 26,
   t1_strip: 50, // 10 meters x 5 segments per meter (max)
+  h1_outdoor: H1_DEFAULT_SEGMENT_COUNT,
 };
 
 @customElement('pattern-editor')
@@ -22,6 +23,7 @@ export class PatternEditor extends LitElement {
   @property({ type: Boolean }) public hasSelectedEntities = false;
   @property({ type: Boolean }) public isCompatible = true;
   @property({ type: Number }) public stripSegmentCount = 10; // Default 2 meters (out-of-box T1 Strip length)
+  @property({ type: Number }) public h1SegmentCount = H1_DEFAULT_SEGMENT_COUNT; // Pod count of the selected H1 Outdoor Lights
   @property({ type: Object }) public deviceContext?: DeviceContext;
   @property({ type: Array }) public colorHistory: XYColor[] = [];
   @property({ type: Boolean }) public previewActive = false;
@@ -212,8 +214,11 @@ export class PatternEditor extends LitElement {
       this._deviceType = this.deviceContext.deviceType;
     }
 
-    // When stripSegmentCount changes and device type is t1_strip, clean up segments beyond the new count
-    if (changedProps.has('stripSegmentCount') && this._deviceType === 't1_strip') {
+    // When the variable segment count changes for the current device type, clean up segments beyond the new count
+    if (
+      (changedProps.has('stripSegmentCount') && this._deviceType === 't1_strip') ||
+      (changedProps.has('h1SegmentCount') && this._deviceType === 'h1_outdoor')
+    ) {
       const maxSegments = this._getMaxSegments();
       let needsUpdate = false;
       const newSegments = new Map<number, XYColor>();
@@ -241,6 +246,9 @@ export class PatternEditor extends LitElement {
   private _getMaxSegments(): number {
     if (this._deviceType === 't1_strip') {
       return this.stripSegmentCount;
+    }
+    if (this._deviceType === 'h1_outdoor') {
+      return this.h1SegmentCount;
     }
     return SEGMENT_COUNTS[this._deviceType] || 26;
   }
@@ -537,10 +545,12 @@ export class PatternEditor extends LitElement {
   }
 
   protected render() {
-    // Create device options with dynamic T1 Strip label based on detected segment count
+    // Create device options with dynamic T1 Strip / H1 labels based on detected segment count
     const deviceOptions = Object.entries(DEVICE_LABELS).map(([value, label]) => ({
       value,
-      label: value === 't1_strip' ? `T1 Strip (${this.stripSegmentCount} segments)` : label,
+      label: value === 't1_strip'
+        ? `T1 Strip (${this.stripSegmentCount} segments)`
+        : value === 'h1_outdoor' ? h1DeviceLabel(this.h1SegmentCount) : label,
     }));
 
     return html`

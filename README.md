@@ -8,7 +8,7 @@
 
 ![Aqara Advanced Lighting](https://raw.githubusercontent.com/absent42/Aqara-Advanced-Lighting/main/images/aqara-advanced-lighting.png "Aqara Advanced Lighting")
 
-**Aqara Advanced Lighting** is a [Home Assistant](https://www.home-assistant.io/) integration that unlocks the full potential of **Aqara Ceiling Light T1M**, **Aqara LED Strip T1**, and **Aqara RGB & CCT bulbs T2** -- dynamic RGB effects, per-segment colors and gradients, animated sequences, multi-step color temperature transitions, dynamic scenes with music sync, circadian adaptive lighting, and more. All the features of the Aqara Home app and more, without an Aqara Hub.
+**Aqara Advanced Lighting** is a [Home Assistant](https://www.home-assistant.io/) integration that unlocks the full potential of **Aqara Ceiling Light T1M**, **Aqara LED Strip T1**, **Aqara RGB & CCT bulbs T2**, and **Aqara Permanent Outdoor Lights H1** -- dynamic RGB effects, per-segment colors and gradients, animated sequences, multi-step color temperature transitions, dynamic scenes with music sync, circadian adaptive lighting, and more. All the features of the Aqara Home app and more, without an Aqara Hub.
 
 Works with both **Zigbee2MQTT** and **ZHA** (Zigbee Home Automation).
 
@@ -30,6 +30,7 @@ _If you want to show your support please_
 | T1 LED Strip                    | ACN132       | 8 effects       | Yes             | Yes            | Yes           |
 | T2 RGB Bulb (E26/E27/GU10)      | AGL001/3/5/7 | 4 effects       | N/A             | Yes            | Yes           |
 | T2 CCT Bulb (E26/E27/GU10)      | AGL002/4/6/8 | N/A             | N/A             | Yes            | Yes           |
+| Permanent Outdoor Lights H1 (ZHA only) | 4447_6206 | 17 effects | Yes (per pod) | Yes | Yes |
 | Non-Aqara lights                | N/A          | N/A             | N/A             | Yes            | Yes           |
 
 ## Features

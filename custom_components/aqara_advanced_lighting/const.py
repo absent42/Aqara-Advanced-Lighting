@@ -101,6 +101,11 @@ MODEL_T2_CCT_E26: Final = "lumi.light.agl002"
 MODEL_T2_CCT_E27: Final = "lumi.light.agl004"
 MODEL_T2_CCT_GU10_230V: Final = "lumi.light.agl006"
 MODEL_T2_CCT_GU10_110V: Final = "lumi.light.agl008"
+# Permanent Outdoor Lights H1 (eaves light, individually addressable pods).
+# ZHA only: it uses the Aqara Lighting cluster 0xFC0F (see h1_protocol.py),
+# which Zigbee2MQTT has no converter for yet.
+MODEL_H1_OUTDOOR: Final = "lumi.models.4447_6206"
+H1_MODELS: Final = frozenset({MODEL_H1_OUTDOOR})
 
 # T2 RGB models require effect_speed before effect_colors in MQTT payload
 # Writing speed restarts the effect with default colors on T2 firmware
@@ -217,6 +222,10 @@ MUSIC_SYNC_EFFECT_RANDOM: Final = "random"
 MUSIC_SYNC_EFFECT_BLINK: Final = "blink"
 MUSIC_SYNC_EFFECT_RAINBOW: Final = "rainbow"
 MUSIC_SYNC_EFFECT_WAVE: Final = "wave"
+# H1 Outdoor Lights music sync ("flow mode") effects
+MUSIC_SYNC_EFFECT_STRETCH: Final = "stretch"
+MUSIC_SYNC_EFFECT_PULSE: Final = "pulse"
+MUSIC_SYNC_EFFECT_RUNNING: Final = "running"
 
 VALID_MUSIC_SYNC_SENSITIVITIES: Final = {
     MUSIC_SYNC_SENSITIVITY_LOW,
@@ -228,6 +237,30 @@ VALID_MUSIC_SYNC_EFFECTS: Final = {
     MUSIC_SYNC_EFFECT_BLINK,
     MUSIC_SYNC_EFFECT_RAINBOW,
     MUSIC_SYNC_EFFECT_WAVE,
+    MUSIC_SYNC_EFFECT_STRETCH,
+    MUSIC_SYNC_EFFECT_PULSE,
+    MUSIC_SYNC_EFFECT_RUNNING,
+}
+
+# Effects each music-sync device accepts. "blink" is valid on both.
+T1_STRIP_MUSIC_SYNC_EFFECTS: Final = frozenset({
+    MUSIC_SYNC_EFFECT_RANDOM,
+    MUSIC_SYNC_EFFECT_BLINK,
+    MUSIC_SYNC_EFFECT_RAINBOW,
+    MUSIC_SYNC_EFFECT_WAVE,
+})
+H1_MUSIC_SYNC_EFFECTS: Final = frozenset({
+    MUSIC_SYNC_EFFECT_STRETCH,
+    MUSIC_SYNC_EFFECT_PULSE,
+    MUSIC_SYNC_EFFECT_RUNNING,
+    MUSIC_SYNC_EFFECT_BLINK,
+})
+# Models with an on-device microphone (set_music_sync)
+MUSIC_SYNC_MODELS: Final = frozenset({MODEL_T1_STRIP, MODEL_H1_OUTDOOR})
+# H1 sensitivity is 0-100; map the shared low/high choice onto it.
+H1_MUSIC_SYNC_SENSITIVITY: Final = {
+    MUSIC_SYNC_SENSITIVITY_LOW: 30,
+    MUSIC_SYNC_SENSITIVITY_HIGH: 80,
 }
 
 # Music sync Z2M MQTT payload keys
@@ -660,6 +693,7 @@ MODEL_FRIENDLY_NAMES: Final = {
     MODEL_T2_CCT_E27: "T2 CCT bulb (E27)",
     MODEL_T2_CCT_GU10_230V: "T2 CCT bulb (GU10 230V)",
     MODEL_T2_CCT_GU10_110V: "T2 CCT bulb (GU10 110V)",
+    MODEL_H1_OUTDOOR: "Permanent Outdoor Lights H1",
 }
 
 # Effect presets from Aqara app

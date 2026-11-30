@@ -4,7 +4,7 @@ import { HomeAssistant, RGBColor, XYColor, UserEffectPreset, DeviceContext, Effe
 import { xyToHex, rgbToXy, getComplementaryColor } from './color-utils';
 import { colorPickerStyles } from './styles/color-picker';
 import { addColorToHistory } from './color-history';
-import { ALL_DEVICE_LABELS, editorFormStyles, localize, dialogActions } from './editor-constants';
+import { ALL_DEVICE_LABELS, H1_EFFECTS, editorFormStyles, localize, dialogActions, effectIconFile } from './editor-constants';
 import { ReorderableStepsMixin, reorderableStepStyles, ReorderableStepItem } from './reorderable-steps-mixin';
 import './xy-color-picker';
 import './color-history-swatches';
@@ -21,6 +21,7 @@ const EFFECT_TYPES: Record<string, string[]> = {
   t1: ['flow1', 'flow2', 'fading', 'hopping', 'breathing', 'rolling'],
   t1m: ['flow1', 'flow2', 'fading', 'hopping', 'breathing', 'rolling'],
   t1_strip: ['breathing', 'rainbow1', 'chasing', 'flash', 'hopping', 'rainbow2', 'flicker', 'dash'],
+  h1_outdoor: H1_EFFECTS,
 };
 
 @customElement('effect-editor')
@@ -477,7 +478,15 @@ export class EffectEditor extends ReorderableStepsMixin(LitElement) {
 
 
   private _getEffectIconUrl(effect: string): string {
-    return `/api/aqara_advanced_lighting/icons/${effect}.svg`;
+    return `/api/aqara_advanced_lighting/icons/${effectIconFile(effect)}`;
+  }
+
+  /** Display label for an effect; H1 effects have friendly names, others show the raw value. */
+  private _getEffectLabel(effect: string): string {
+    if (this._deviceType !== 'h1_outdoor') return effect;
+    const key = `effect_editor.h1_effect_names.${effect}`;
+    const label = this._localize(key);
+    return label === key ? effect : label;
   }
 
   private _selectEffect(effect: string): void {
@@ -694,7 +703,7 @@ export class EffectEditor extends ReorderableStepsMixin(LitElement) {
                 <div
                   class="effect-icon-btn ${this._effect === effect ? 'selected' : ''}"
                   @click=${() => this._selectEffect(effect)}
-                  title=${effect}
+                  title=${this._getEffectLabel(effect)}
                 >
                   <div
                     class="effect-icon"
@@ -703,7 +712,7 @@ export class EffectEditor extends ReorderableStepsMixin(LitElement) {
                       mask-image: url('${this._getEffectIconUrl(effect)}');
                     "
                   ></div>
-                  <span>${effect}</span>
+                  <span>${this._getEffectLabel(effect)}</span>
                 </div>
               `
             )}
@@ -772,7 +781,7 @@ export class EffectEditor extends ReorderableStepsMixin(LitElement) {
           </div>
         </div>
 
-        ${this._deviceType !== 't2_bulb' && this._deviceType !== 't2_cct' ? html`
+        ${this._deviceType !== 't2_bulb' && this._deviceType !== 't2_cct' && this._deviceType !== 'h1_outdoor' ? html`
         <!-- Audio Reactive Section -->
         <div class="form-section">
           <div class="form-section boolean-left">

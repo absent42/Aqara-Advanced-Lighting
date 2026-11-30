@@ -77,7 +77,7 @@ data:
 - `effect` (required if no preset): Effect type -- dropdown selector with all available effects
 - `speed` (required if no preset): Animation speed (1-100%)
 - `color_1` through `color_8`: RGB color pickers (color_1 required if no preset, others optional)
-- `segments` (optional): For T1 Strip only -- segments to apply effect to (e.g., "1-20", "odd", "even"). Supports [segment zone names](device-configuration.md#segment-zones)
+- `segments` (optional): For T1 Strip only (the H1 Outdoor Lights always run effects over the whole string) -- segments to apply effect to (e.g., "1-20", "odd", "even"). Supports [segment zone names](device-configuration.md#segment-zones)
 - `brightness` (optional): Brightness level (1-100%)
 - `turn_on` (optional): Turn light on before applying effect (default: false)
 
@@ -95,6 +95,8 @@ data:
 - `audio_brightness_min` (optional): Minimum brightness in modulation range (1-100%, default: 1)
 - `audio_brightness_max` (optional): Maximum brightness in modulation range (1-100%, default: 100)
 - `audio_brightness_curve` (optional): Response curve for brightness -- `linear` (default), `logarithmic`, or `exponential`
+
+**H1 Outdoor Lights effects:** `breathing`, `candlelight`, `colorful`, `gradient`, `alternate_breathing`, `forward_flow`, `reverse_flow`, `jump`, `celebration`, `bidirectional_celebration`, `chase`, `reverse_chase`, `starry`, `bounce`, `meteor`, `reverse_meteor`, `stack` (names from Aqara's Lighting data model). Audio-reactive parameters are not supported on the H1, because the light restarts the effect when its speed changes.
 
 **Note:** When using `preset`, manual `effect`, `speed`, and `color` parameters are ignored. Audio parameters can be combined with presets to add audio modulation to any saved effect. Custom presets created in the frontend panel can be used by typing their name exactly as you saved it (case doesn't matter). Audio-reactive effects are not available for T2 bulbs.
 
@@ -130,7 +132,7 @@ data:
 
 ## 3. Set segment pattern
 
-Set individual segment colors (T1, T1M, and T1 Strip only) -- choose from 12 Aqara app presets or create your own custom pattern.
+Set individual segment colors (T1, T1M, T1 Strip and H1 Outdoor Lights, where each segment is one light pod) -- choose from 12 Aqara app presets or create your own custom pattern.
 
 **Service:** `aqara_advanced_lighting.set_segment_pattern`
 
@@ -807,7 +809,7 @@ data:
 
 **Parameters:**
 
-- `entity_id` (required): T1 LED Strip entity
+- `entity_id` (required): T1 LED Strip or H1 Outdoor Lights entity
 - `enabled` (required): Enable or disable music sync mode
 - `sensitivity` (optional): Audio sensitivity level (default: "low")
   - `"low"`: Lower microphone sensitivity
@@ -817,6 +819,7 @@ data:
   - `"blink"`: Blink effect
   - `"rainbow"`: Rainbow effect
   - `"wave"`: Wave effect
+  - H1 Outdoor Lights: `"stretch"`, `"pulse"`, `"running"` or `"blink"` (other values fall back to `"stretch"`). On the H1, `"low"` and `"high"` sensitivity map to 30 and 80 on its 0-100 scale
 
 ---
 

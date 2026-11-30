@@ -55,6 +55,7 @@ from .const import (
     THUMBNAIL_STORAGE_DIR,
     MODEL_T1M_20_SEGMENT,
     MODEL_T1M_26_SEGMENT,
+    H1_MODELS,
     MODEL_T1_STRIP,
     MODEL_T2_BULB_E26,
     MODEL_T2_BULB_E27,
@@ -107,6 +108,8 @@ def _classify_device_type(model_id: str) -> str:
         return "t2_bulb"
     if model_id in _T2_CCT_MODEL_IDS:
         return "t2_cct"
+    if model_id in H1_MODELS:
+        return "h1_outdoor"
     return "unknown"
 
 PANEL_URL = "/aqara-advanced-lighting"
@@ -1605,6 +1608,7 @@ class SupportedEntitiesView(HomeAssistantView):
                 "t2_cct": 0,
                 "t1m": 0,
                 "t1_strip": 0,
+                "h1_outdoor": 0,
                 "other": 0,
                 "total": 0,
             }
