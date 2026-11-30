@@ -1756,7 +1756,17 @@ def _get_segment_zone_store(hass: HomeAssistant) -> SegmentZoneStore | None:
         return None
     return hass.data[DOMAIN].get(DATA_SEGMENT_ZONE_STORE)
 
-_IEEE_ADDRESS_RE = re.compile(r"^0x[0-9a-fA-F]{16}$")
+# Z2M uses 0x-prefixed hex, ZHA uses colon-separated bytes.
+_IEEE_ADDRESS_RE = re.compile(
+    r"0x[0-9a-fA-F]{16}|(?:[0-9a-fA-F]{2}:){7}[0-9a-fA-F]{2}"
+)
+
+def _invalid_ieee_response(ieee_address: str) -> web.Response | None:
+    """Return a 400 response if the IEEE address is malformed."""
+    if _IEEE_ADDRESS_RE.fullmatch(ieee_address):
+        return None
+    _LOGGER.debug("Rejected segment zone request for IEEE %r", ieee_address)
+    return web.Response(status=400, text="Invalid IEEE address format")
 
 class SegmentZonesView(HomeAssistantView):
     """View to get and set segment zones for a device."""
@@ -1767,8 +1777,8 @@ class SegmentZonesView(HomeAssistantView):
 
     async def get(self, request: web.Request, ieee_address: str) -> web.Response:
         """Get all zones for a device."""
-        if not _IEEE_ADDRESS_RE.match(ieee_address):
-            return web.Response(status=400, text="Invalid IEEE address format")
+        if (error := _invalid_ieee_response(ieee_address)) is not None:
+            return error
 
         hass = request.app["hass"]
 
@@ -1781,8 +1791,8 @@ class SegmentZonesView(HomeAssistantView):
 
     async def put(self, request: web.Request, ieee_address: str) -> web.Response:
         """Replace all zones for a device."""
-        if not _IEEE_ADDRESS_RE.match(ieee_address):
-            return web.Response(status=400, text="Invalid IEEE address format")
+        if (error := _invalid_ieee_response(ieee_address)) is not None:
+            return error
 
         hass = request.app["hass"]
 
@@ -1827,8 +1837,8 @@ class SegmentZoneView(HomeAssistantView):
         self, request: web.Request, ieee_address: str, zone_name: str
     ) -> web.Response:
         """Delete a single zone from a device."""
-        if not _IEEE_ADDRESS_RE.match(ieee_address):
-            return web.Response(status=400, text="Invalid IEEE address format")
+        if (error := _invalid_ieee_response(ieee_address)) is not None:
+            return error
 
         hass = request.app["hass"]
         zone_name = unquote(zone_name)

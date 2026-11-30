@@ -2,6 +2,12 @@
 
 All notable changes to the Aqara Advanced Lighting integration will be documented in this file.
 
+## [1.3.7] - Unreleased
+
+### Fixed
+
+  - On ZHA, saving segment zones in Device Config always failed with "Failed to save zones", and saved zones could not be loaded or deleted. The segment zones API only accepted the Zigbee2MQTT address format (`0x54ef441000a8e295`) and rejected the colon-separated format ZHA uses (`54:ef:44:10:00:a8:e2:95`), which is what the panel sends for ZHA devices. Both formats are now accepted. Zigbee2MQTT devices were not affected.
+
 ## [1.3.6] - 2026/10/05
 
 ### Added

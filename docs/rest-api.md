@@ -409,7 +409,7 @@ Manage named segment zones for devices. Zones map a name to a segment range so y
 
 | Parameter | Format | Description |
 |-----------|--------|-------------|
-| `ieee_address` | `0x` followed by 16 hex characters | IEEE address of the device |
+| `ieee_address` | Z2M: `0x` followed by 16 hex characters (`0x54ef441000a8e295`). ZHA: 8 colon-separated hex bytes (`54:ef:44:10:00:a8:e2:95`), URL-encoded | IEEE address of the device, as returned in `ieee_address` by `supported_entities` |
 
 **Example response:**
 
