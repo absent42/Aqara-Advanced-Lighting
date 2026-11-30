@@ -156,6 +156,7 @@ class H1ProtocolError(ValueError):
 
 
 def _cbor_head(major: int, value: int) -> bytes:
+    """Encode a CBOR major type and argument with the shortest length."""
     if value < 24:
         return bytes([(major << 5) | value])
     if value < 0x100:
@@ -190,6 +191,7 @@ def cbor_encode(value: Any) -> bytes:
 
 
 def _cbor_decode(data: bytes, pos: int) -> tuple[Any, int]:
+    """Decode one CBOR item at pos; returns (value, next position)."""
     if pos >= len(data):
         raise H1ProtocolError("truncated CBOR")
     initial = data[pos]
@@ -394,6 +396,7 @@ def build_pod_pattern(pods: list[PodColor]) -> dict[int, Any]:
 
 
 def _pct(value: int) -> int:
+    """Clamp a percentage to the 1-100 range the light accepts."""
     return max(1, min(100, int(value)))
 
 
@@ -401,12 +404,14 @@ def _pct(value: int) -> int:
 
 
 def _long_string(data: bytes) -> bytes:
+    """ZCL long octet string: u16 length (little-endian) + data."""
     if len(data) > 0xFFFE:
         raise H1ProtocolError("EffectData too long")
     return struct.pack("<H", len(data)) + data
 
 
 def _char_string(name: str | None) -> bytes:
+    """ZCL character string: u8 length + UTF-8; None encodes 'no value' (0xFF)."""
     if name is None:
         return bytes([NAME_UNCHANGED])
     raw = name.encode()
@@ -416,33 +421,40 @@ def _char_string(name: str | None) -> bytes:
 
 
 def payload_start_effect(effect_id: int) -> bytes:
+    """StartEffect payload: the effect id."""
     return bytes([effect_id & 0xFF])
 
 
 def payload_get_effect_data(effect_id: int) -> bytes:
+    """GetEffectData payload: the effect id."""
     return bytes([effect_id & 0xFF])
 
 
 def payload_add_user_effect(name: str | None, effect_data: bytes) -> bytes:
+    """AddUserDefinedEffect payload: name, then EffectData."""
     return _char_string(name) + _long_string(effect_data)
 
 
 def payload_update_user_effect(
     effect_id: int, effect_data: bytes, name: str | None = None
 ) -> bytes:
+    """UpdateUserDefinedEffect payload: id, name (None keeps it), EffectData."""
     return bytes([effect_id & 0xFF]) + _char_string(name) + _long_string(effect_data)
 
 
 def payload_remove_user_effect(effect_id: int) -> bytes:
+    """RemoveUserDefinedEffect payload: the effect id."""
     return bytes([effect_id & 0xFF])
 
 
 def payload_preview_effect(effect_data: bytes) -> bytes:
+    """PreviewEffect payload: EffectData as a long octet string."""
     return _long_string(effect_data)
 
 
 def payload_remove_user_effects(effect_ids: list[int]) -> bytes:
     # list[uint8]: element type byte (ignored by the light) + u16 count + ids
+    """RemoveUserDefinedEffects payload: list of effect ids."""
     return b"\x00" + struct.pack("<H", len(effect_ids)) + bytes(i & 0xFF for i in effect_ids)
 
 
@@ -458,6 +470,7 @@ class StatusResponse:
 
 
 def parse_status_response(payload: bytes) -> StatusResponse:
+    """Parse a `[status][effect id]` response."""
     if not payload:
         raise H1ProtocolError("empty response")
     return StatusResponse(payload[0], payload[1] if len(payload) > 1 else None)

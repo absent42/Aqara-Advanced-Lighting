@@ -60,7 +60,7 @@ def _bellows_parts(app: Any) -> tuple[Any, Any] | None:
     ):
         return None
     try:
-        import bellows.types as bt  # noqa: PLC0415 - optional dependency of ZHA
+        import bellows.types as bt  # optional dependency of ZHA
     except ImportError:
         return None
     if not all(
@@ -77,7 +77,7 @@ def is_supported(app: Any) -> bool:
 
 def _reserve_tag(app: Any, nwk: Any) -> tuple[Any, asyncio.Future[Any]]:
     """Take a message tag no pending bellows request to nwk uses."""
-    pending: dict = app._pending_requests  # noqa: SLF001
+    pending: dict = app._pending_requests
     for _ in range(256):
         tag = app.get_sequence()
         key = (nwk, tag)
@@ -90,7 +90,7 @@ def _reserve_tag(app: Any, nwk: Any) -> tuple[Any, asyncio.Future[Any]]:
 
 def _release_tag(app: Any, key: Any, future: asyncio.Future[Any]) -> None:
     """Remove the pending entry, only if it is still the one this module created."""
-    pending: dict = app._pending_requests  # noqa: SLF001
+    pending: dict = app._pending_requests
     if pending.get(key) is future:
         del pending[key]
     if not future.done():
@@ -120,7 +120,7 @@ async def send_fragmented(
     if not blocks or len(blocks) > MAX_BLOCKS:
         raise FragmentationError(f"cannot fragment a {len(data)}-byte frame")
 
-    concurrency = app._limit_concurrency()  # noqa: SLF001
+    concurrency = app._limit_concurrency()
     if not hasattr(concurrency, "__aenter__"):
         concurrency = contextlib.nullcontext()
     async with concurrency:
@@ -140,7 +140,7 @@ async def send_fragmented(
             aps.sequence = bt.uint8_t(sequence or 0)
             key, sent = _reserve_tag(app, nwk)
             try:
-                async with app._req_lock:  # noqa: SLF001
+                async with app._req_lock:
                     status, assigned = await ezsp.send_unicast(
                         nwk=nwk, aps_frame=aps, message_tag=key[1], data=block
                     )

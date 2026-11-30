@@ -52,17 +52,20 @@ class H1Client:
     """Sends Lighting-cluster commands to H1 lights through ZHA."""
 
     def __init__(self, hass: HomeAssistant) -> None:
+        """Create a client for this Home Assistant instance's ZHA gateway."""
         self.hass = hass
         self._locks: dict[str, asyncio.Lock] = {}
 
     # --- device access ---
 
     def _gateway(self) -> Any:
+        """The ZHA gateway (zha.zigbee.gateway.Gateway)."""
         from homeassistant.components.zha.helpers import get_zha_gateway
 
         return get_zha_gateway(self.hass)
 
     def _zigpy_device(self, ieee: str) -> Any:
+        """The zigpy device for an IEEE address, or H1Error if ZHA does not know it."""
         from zigpy.types import EUI64
 
         zha_device = self._gateway().devices.get(EUI64.convert(ieee))
@@ -71,6 +74,7 @@ class H1Client:
         return zha_device.device
 
     def _lock(self, ieee: str) -> asyncio.Lock:
+        """Per-light lock: the H1 handles one request at a time."""
         return self._locks.setdefault(ieee, asyncio.Lock())
 
     # --- public commands ---
@@ -81,9 +85,11 @@ class H1Client:
         await self._command_status(ieee, p.CMD_PREVIEW_EFFECT, p.payload_preview_effect(data))
 
     async def stop_preview(self, ieee: str) -> None:
+        """End the running preview; the light returns to what it showed before."""
         await self._command_status(ieee, p.CMD_STOP_PREVIEW, b"")
 
     async def start_effect(self, ieee: str, effect_id: int) -> None:
+        """Start a built-in or saved effect by id (StartEffect)."""
         rsp = p.parse_status_response(
             await self.command(ieee, p.CMD_START_EFFECT, p.payload_start_effect(effect_id))
         )
@@ -91,6 +97,7 @@ class H1Client:
             raise H1Error(f"start effect {effect_id} failed with status {rsp.status}")
 
     async def get_effect(self, ieee: str, effect_id: int) -> dict[int, Any]:
+        """Read a stored effect's EffectData (GetEffectData) as a CBOR map."""
         status, _, data = p.parse_get_effect_data_response(
             await self.command(ieee, p.CMD_GET_EFFECT_DATA, p.payload_get_effect_data(effect_id))
         )
@@ -99,6 +106,7 @@ class H1Client:
         return p.decode_effect_data(data)
 
     async def add_user_effect(self, ieee: str, name: str, effect: dict[int, Any]) -> int:
+        """Save a new user effect on the light; returns the id the light assigned."""
         rsp = p.parse_status_response(
             await self.command(
                 ieee,
@@ -113,6 +121,7 @@ class H1Client:
     async def update_user_effect(
         self, ieee: str, effect_id: int, effect: dict[int, Any], name: str | None = None
     ) -> None:
+        """Replace a saved user effect's data, and its name if given."""
         rsp = p.parse_status_response(
             await self.command(
                 ieee,
@@ -124,6 +133,7 @@ class H1Client:
             raise H1Error(f"updating effect {effect_id} failed with status {rsp.status}")
 
     async def remove_user_effect(self, ieee: str, effect_id: int) -> None:
+        """Delete a saved user effect (built-in effects are protected)."""
         rsp = p.parse_status_response(
             await self.command(
                 ieee, p.CMD_REMOVE_USER_EFFECT, p.payload_remove_user_effect(effect_id)
@@ -171,6 +181,7 @@ class H1Client:
         raise H1Error(f"unexpected response to 0x{command_id:02x}: {rsp!r}")
 
     async def _command_status(self, ieee: str, command_id: int, payload: bytes) -> None:
+        """Send a command whose reply starts with a status byte; raise unless it is success."""
         rsp = await self.command(ieee, command_id, payload)
         if rsp and rsp[0] != p.STATUS_SUCCESS:
             raise H1Error(f"command 0x{command_id:02x} failed with status {rsp[0]}")
@@ -178,6 +189,7 @@ class H1Client:
     # --- framing ---
 
     async def _request(self, ieee: str, *, general: bool, command_id: int, payload: bytes) -> Any:
+        """Build the manufacturer-specific ZCL frame and send it, fragmented if it is too long."""
         device = self._zigpy_device(ieee)
         async with self._lock(ieee):
             tsn = device.get_sequence()
@@ -218,7 +230,7 @@ class H1Client:
             direction=hdr.frame_control.direction.flip(),
             tsn=tsn,
         )
-        requests: dict = device._requests  # noqa: SLF001 - zigpy response matching
+        requests: dict = device._requests  # zigpy response matching
         if rsp_key in requests:
             raise H1Error(f"a request with sequence {tsn} is already pending")
         future: asyncio.Future[Any] = asyncio.get_running_loop().create_future()

@@ -1006,6 +1006,7 @@ class ZHABackend:
     # --- H1 Outdoor Lights (Aqara Lighting cluster 0xFC0F) ---
 
     def _is_h1(self, ieee_str: str) -> bool:
+        """Whether the device behind ieee_str is an H1 Outdoor Lights."""
         device = self.entry.runtime_data.aqara_devices.get(ieee_str)
         return device is not None and device.model_id in H1_MODELS
 
@@ -1016,6 +1017,7 @@ class ZHABackend:
 
     @staticmethod
     def _h1_failed(ieee_str: str, what: str, err: Exception) -> HomeAssistantError:
+        """Log an H1 failure and build the HomeAssistantError to raise."""
         _LOGGER.error("H1 %s: %s failed: %s", ieee_str, what, err)
         return HomeAssistantError(
             translation_domain=DOMAIN,
