@@ -939,6 +939,7 @@ SEGMENT_PATTERN_PRESETS: Final[dict[str, dict[str, Any]]] = {
             [255, 0, 0], [255, 0, 0], [255, 0, 0],
         ],
         "device_types": [MODEL_H1_OUTDOOR],
+        "scene_id": 12,  # the scene stored on the light
     },
     PRESET_H1_THANKSGIVING: {
         "name": "Thanksgiving",
@@ -955,6 +956,7 @@ SEGMENT_PATTERN_PRESETS: Final[dict[str, dict[str, Any]]] = {
             [255, 215, 0], [1, 255, 157], [255, 248, 220],
         ],
         "device_types": [MODEL_H1_OUTDOOR],
+        "scene_id": 13,  # the scene stored on the light
     },
     PRESET_H1_EASTER: {
         "name": "Easter",
@@ -971,6 +973,7 @@ SEGMENT_PATTERN_PRESETS: Final[dict[str, dict[str, Any]]] = {
             [204, 204, 255], [255, 228, 181], [231, 255, 163],
         ],
         "device_types": [MODEL_H1_OUTDOOR],
+        "scene_id": 28,  # the scene stored on the light
     },
     PRESET_H1_FATHERS_DAY: {
         "name": "Father's Day",
@@ -987,6 +990,7 @@ SEGMENT_PATTERN_PRESETS: Final[dict[str, dict[str, Any]]] = {
             [0, 135, 255], [163, 194, 255], [247, 255, 138],
         ],
         "device_types": [MODEL_H1_OUTDOOR],
+        "scene_id": 30,  # the scene stored on the light
     },
     PRESET_H1_MOTHERS_DAY: {
         "name": "Mother's Day",
@@ -1003,6 +1007,7 @@ SEGMENT_PATTERN_PRESETS: Final[dict[str, dict[str, Any]]] = {
             [255, 97, 250], [255, 122, 147], [255, 225, 173],
         ],
         "device_types": [MODEL_H1_OUTDOOR],
+        "scene_id": 31,  # the scene stored on the light
     },
     PRESET_H1_EARLY_SPRING: {
         "name": "Early Spring",
@@ -1019,6 +1024,7 @@ SEGMENT_PATTERN_PRESETS: Final[dict[str, dict[str, Any]]] = {
             [156, 255, 191], [255, 209, 220], [255, 182, 193],
         ],
         "device_types": [MODEL_H1_OUTDOOR],
+        "scene_id": 41,  # the scene stored on the light
     },
     PRESET_H1_HIGH_SUMMER: {
         "name": "High Summer",
@@ -1035,6 +1041,7 @@ SEGMENT_PATTERN_PRESETS: Final[dict[str, dict[str, Any]]] = {
             [87, 199, 255], [255, 205, 117], [255, 153, 0],
         ],
         "device_types": [MODEL_H1_OUTDOOR],
+        "scene_id": 42,  # the scene stored on the light
     },
     PRESET_H1_WINTER_SNOW: {
         "name": "Winter Snow",
@@ -1051,6 +1058,7 @@ SEGMENT_PATTERN_PRESETS: Final[dict[str, dict[str, Any]]] = {
             [229, 240, 255], [179, 254, 255], [77, 195, 255],
         ],
         "device_types": [MODEL_H1_OUTDOOR],
+        "scene_id": 43,  # the scene stored on the light
     },
 }
 

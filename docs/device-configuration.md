@@ -73,7 +73,9 @@ data:
 
 ## H1 Outdoor Lights
 
-The Aqara Permanent Outdoor Lights H1 (`lumi.models.4447_6206`) are supported with the **ZHA** backend only; Zigbee2MQTT has no converter for their lighting cluster yet. No quirk is needed and no reconfiguration of the light.
+The Aqara Permanent Outdoor Lights H1 (`lumi.models.4447_6206`) are supported with the **ZHA** backend. No quirk is needed and no reconfiguration of the light.
+
+**Zigbee2MQTT:** support is built in, but it needs a Zigbee2MQTT release whose converter covers the light's Aqara Lighting cluster for `lumi.models.4447_6206` (in progress in [zigbee-herdsman-converters #13997](https://github.com/Koenkk/zigbee-herdsman-converters/pull/13997)); it has not been tested on hardware. On Zigbee2MQTT, effects (up to 8 colours), music sync and the Aqara app presets work. Segment patterns, gradients, blocks and segment sequences work only when the converter can show them as one scene: one colour, up to 3 colours repeated pod by pod, or up to 8 equal blocks of colour (on a 35-pod string 1, 5 or 7 blocks). Anything else, such as per-pod patterns, gradients or pods switched off, is refused with an error and needs ZHA.
 
 - **Segments are light pods.** Segment numbers run from 1 to 35 (the length of one string). Segment patterns, gradients, blocks and segment sequences address single pods; a pod set to black is switched off.
 - **Effects and patterns are previews.** The integration shows effects and segment patterns without saving them on the light, so trying many looks does not use the light's memory or its 32 preset slots. A preview stays until the next effect, pattern or colour change; brightness changes keep it. A `brightness` given with an effect or pattern is applied before the preview starts, so the level does not jump.

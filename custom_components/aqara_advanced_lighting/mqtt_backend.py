@@ -4,6 +4,7 @@ import asyncio
 import json
 import logging
 import re
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Callable
 
 from homeassistant.components import mqtt
@@ -13,8 +14,10 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er, issue_registry as ir
 from homeassistant.helpers.event import async_call_later
 
+from . import z2m_h1
 from .const import (
     DOMAIN,
+    H1_MODELS,
     MODEL_FRIENDLY_NAMES,
     MODEL_T1M_20_SEGMENT,
     MODEL_T1M_26_SEGMENT,
@@ -38,6 +41,8 @@ from .transition_utils import (
     make_service_apply_callback,
     turn_off_light,
 )
+from .h1_protocol import DEFAULT_POD_COUNT
+from .light_capabilities import get_segment_count
 from .models import AqaraDevice, DynamicEffect, SegmentColor, Z2MDevice
 
 if TYPE_CHECKING:
@@ -70,7 +75,7 @@ SUPPORTED_MODELS = {
     MODEL_T2_CCT_E27,
     MODEL_T2_CCT_GU10_110V,
     MODEL_T2_CCT_GU10_230V,
-}
+} | H1_MODELS  # H1: needs a Z2M release whose converter covers it (z2m_h1.py)
 
 class MQTTBackend:
     """Zigbee2MQTT backend implementing the DeviceBackend protocol."""
@@ -88,6 +93,13 @@ class MQTTBackend:
         self._subscriptions: list[mqtt.SubscriptionState] = []
         self._bridge_check_cancel: Callable[[], None] | None = None
         self._mapping_retry_task: asyncio.Task | None = None
+        # H1: last effect per friendly name, resent for a speed change
+        self._h1_effects: dict[str, DynamicEffect] = {}
+
+    def _is_h1(self, z2m_friendly_name: str) -> bool:
+        """Whether a Z2M device is an H1 Outdoor Lights."""
+        device = self.entry.runtime_data.devices_by_name.get(z2m_friendly_name)
+        return device is not None and device.model_id in H1_MODELS
 
     async def async_setup(self) -> None:
         """Set up MQTT subscriptions."""
@@ -663,7 +675,12 @@ class MQTTBackend:
         # Look up device model for payload ordering
         device = self.entry.runtime_data.devices_by_name.get(z2m_friendly_name)
         device_model = device.model_id if device else None
-        payload = effect.to_mqtt_payload(device_model)
+        payload: dict[str, Any]
+        if device_model in H1_MODELS:
+            payload = z2m_h1.effect_payload(effect, z2m_friendly_name)
+            self._h1_effects[z2m_friendly_name] = effect
+        else:
+            payload = effect.to_mqtt_payload(device_model)
 
         _LOGGER.debug("Publishing dynamic effect to %s: %s", z2m_friendly_name, payload)
 
@@ -690,6 +707,14 @@ class MQTTBackend:
         if not device:
             _LOGGER.warning("No device for entity %s, cannot write speed", entity_id)
             return
+        if self._is_h1(device.name):
+            # The H1 has no live speed property: resend the effect.
+            last = self._h1_effects.get(device.name)
+            if last is not None and last.effect_speed != speed:
+                await self.async_publish_dynamic_effect(
+                    device.name, replace(last, effect_speed=speed)
+                )
+            return
         base_topic = self._get_base_topic()
         topic = f"{base_topic}/{device.name}/set"
         payload = json.dumps({"effect_speed": speed})
@@ -714,10 +739,21 @@ class MQTTBackend:
         base_topic = self._get_base_topic(z2m_base_topic)
         topic = f"{base_topic}/{z2m_friendly_name}/set"
 
-        # Build segment_colors payload
-        payload = {
-            PAYLOAD_SEGMENT_COLORS: [sc.to_dict() for sc in segment_colors],
-        }
+        payload: dict[str, Any]
+        device = self.entry.runtime_data.devices_by_name.get(z2m_friendly_name)
+        if device is not None and device.model_id in H1_MODELS:
+            # No per-pod frames on Z2M: a scene, or ServiceValidationError
+            payload = z2m_h1.scene_payload(
+                segment_colors,
+                z2m_friendly_name,
+                get_segment_count(device.model_id) or DEFAULT_POD_COUNT,
+            )
+            self._h1_effects.pop(z2m_friendly_name, None)
+        else:
+            # Build segment_colors payload
+            payload = {
+                PAYLOAD_SEGMENT_COLORS: [sc.to_dict() for sc in segment_colors],
+            }
 
         _LOGGER.debug(
             "Publishing segment pattern to %s: %s", z2m_friendly_name, payload
@@ -747,6 +783,7 @@ class MQTTBackend:
         # This stops the dynamic effect and puts the light in solid color mode
         # Using warm white (255, 200, 150) as a neutral default
         payload = {"color": {"r": 255, "g": 200, "b": 150}}
+        self._h1_effects.pop(z2m_friendly_name, None)
 
         _LOGGER.debug(
             "Stopping effect on %s by setting solid RGB color", z2m_friendly_name
@@ -1006,12 +1043,17 @@ class MQTTBackend:
         base_topic = self._get_base_topic(z2m_base_topic)
         topic = f"{base_topic}/{z2m_friendly_name}/set"
 
-        payload: dict[str, str] = {
-            PAYLOAD_AUDIO: "ON" if enabled else "OFF",
-        }
-        if enabled:
-            payload[PAYLOAD_AUDIO_SENSITIVITY] = sensitivity
-            payload[PAYLOAD_AUDIO_EFFECT] = effect
+        payload: dict[str, Any]
+        if self._is_h1(z2m_friendly_name):
+            payload = z2m_h1.music_sync_payload(
+                enabled, sensitivity, effect, z2m_friendly_name
+            )
+            self._h1_effects.pop(z2m_friendly_name, None)
+        else:
+            payload = {PAYLOAD_AUDIO: "ON" if enabled else "OFF"}
+            if enabled:
+                payload[PAYLOAD_AUDIO_SENSITIVITY] = sensitivity
+                payload[PAYLOAD_AUDIO_EFFECT] = effect
 
         _LOGGER.debug("Publishing music sync to %s: %s", z2m_friendly_name, payload)
 

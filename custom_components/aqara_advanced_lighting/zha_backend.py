@@ -122,8 +122,8 @@ try:
 except ImportError:  # pragma: no cover - zigpy is installed with ZHA (Z2M-only setups)
     _H1_SEND_ERRORS = (H1Error, h1p.H1ProtocolError, TimeoutError)
 
-# ZHA supports everything the Z2M backend does plus the H1, which only has a
-# ZHA implementation (Aqara Lighting cluster 0xFC0F, see h1_protocol.py).
+# ZHA supports everything the Z2M backend does. Both list the H1; on ZHA it is
+# driven through raw Aqara Lighting cluster (0xFC0F) frames (h1_protocol.py).
 SUPPORTED_MODELS = frozenset(_Z2M_SUPPORTED_MODELS) | H1_MODELS
 
 # Device family classification by model ID

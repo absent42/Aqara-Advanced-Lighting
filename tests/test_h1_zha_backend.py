@@ -60,13 +60,13 @@ def _backend(state_xy: tuple[float, float] | None = None) -> ZHABackend:
     return backend
 
 
-def test_h1_is_a_zha_only_supported_model() -> None:
+def test_h1_is_a_supported_model_on_both_backends() -> None:
     from custom_components.aqara_advanced_lighting.mqtt_backend import (
         SUPPORTED_MODELS as Z2M_MODELS,
     )
 
     assert MODEL_H1_OUTDOOR in SUPPORTED_MODELS
-    assert MODEL_H1_OUTDOOR not in Z2M_MODELS
+    assert MODEL_H1_OUTDOOR in Z2M_MODELS  # through the converter (z2m_h1.py)
     assert _get_device_family(MODEL_H1_OUTDOOR) == "h1"
     assert _classify_device_type(MODEL_H1_OUTDOOR) == "h1_outdoor"
 

@@ -247,6 +247,9 @@
     },
     "h1_too_many_colors": {
       "message": "This coordinator can send H1 effects with up to {max} colours; {count} need APS fragmentation, which only Silicon Labs (EmberZNet) coordinators support."
+    },
+    "h1_z2m_pattern_needs_zha": {
+      "message": "H1 Outdoor Lights {device}: Zigbee2MQTT cannot send per-pod patterns. Through Zigbee2MQTT the light can show one colour, up to {repeat} colours repeated one per pod, or up to {stretch} equal blocks of colour over the whole string. Gradients, other per-pod patterns, pods switched off, single pods changed on their own and pod-by-pod sequence steps need the ZHA backend."
     }
   },
   "issues": {

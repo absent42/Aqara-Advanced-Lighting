@@ -13,15 +13,20 @@ from ..const import (
     DATA_DYNAMIC_SCENE_MANAGER,
     DATA_ENTITY_CONTROLLER,
     DATA_SEGMENT_ZONE_STORE,
+    BACKEND_Z2M,
     DOMAIN,
+    H1_MODELS,
     MODEL_T1_STRIP,
     T1_STRIP_DEFAULT_SEGMENT_COUNT,
     T1_STRIP_SEGMENTS_PER_METER,
 )
+from .. import z2m_h1
 from ..light_capabilities import get_segment_count
 from ..models import (
+    AqaraDevice,
     CCTSequence,
     RGBColor,
+    SegmentColor,
     XYColor,
 )
 from ..state_manager import StateManager
@@ -522,6 +527,25 @@ def _get_actual_segment_count(
 
     # Unknown device default
     return 20
+
+def _is_z2m_h1(aqara_device: AqaraDevice) -> bool:
+    """Whether a device is an H1 Outdoor Lights driven through Zigbee2MQTT."""
+    return aqara_device.backend_type == BACKEND_Z2M and aqara_device.model_id in H1_MODELS
+
+
+def _check_pattern_can_be_shown(
+    aqara_device: AqaraDevice, segments: list[SegmentColor], pod_count: int
+) -> None:
+    """Refuse a segment pattern the device's backend cannot show as asked.
+
+    Only the H1 on Zigbee2MQTT is limited: its converter has no per-pod
+    frames, so the pattern must map to one of its scenes (z2m_h1.py).
+    Called before anything is sent, so a refused pattern changes nothing.
+    Raises ServiceValidationError.
+    """
+    if _is_z2m_h1(aqara_device):
+        z2m_h1.scene_payload(segments, aqara_device.name, pod_count)
+
 
 async def _ensure_light_on(
     hass: HomeAssistant,
