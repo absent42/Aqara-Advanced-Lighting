@@ -7,6 +7,7 @@ All notable changes to the Aqara Advanced Lighting integration will be documente
 ### Added
 
   - Support for the Aqara Permanent Outdoor Lights H1 (`lumi.models.4447_6206`) on ZHA: 17 dynamic effects, per-pod segment patterns, gradients, blocks and segment sequences, CCT sequences, dynamic scenes and music sync with the light's microphone. The H1 uses Aqara's Lighting cluster (0xFC0F) rather than the 0xFCC0 attributes of the T1 family; effects and patterns are sent as previews, so they are not stored on the light. Long per-pod patterns use APS fragmentation on Silicon Labs coordinators.
+  - The Aqara app's presets for the H1 Outdoor Lights: 29 effects and 8 static scenes, in the panel and in the `set_dynamic_effect` and `set_segment_pattern` dropdowns.
 
 ### Fixed
 

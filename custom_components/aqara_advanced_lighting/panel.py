@@ -56,6 +56,7 @@ from .const import (
     MODEL_T1M_20_SEGMENT,
     MODEL_T1M_26_SEGMENT,
     H1_MODELS,
+    MODEL_H1_OUTDOOR,
     MODEL_T1_STRIP,
     MODEL_T2_BULB_E26,
     MODEL_T2_BULB_E27,
@@ -356,6 +357,7 @@ def _build_presets_data() -> dict[str, Any]:
         "t2_bulb": [],
         "t1m": [],
         "t1_strip": [],
+        "h1_outdoor": [],
     }
 
     for preset_id, preset_data in EFFECT_PRESETS.items():
@@ -379,6 +381,8 @@ def _build_presets_data() -> dict[str, Any]:
             category = "t1m"
         elif MODEL_T1_STRIP in device_types:
             category = "t1_strip"
+        elif MODEL_H1_OUTDOOR in device_types:
+            category = "h1_outdoor"
         else:
             continue
 

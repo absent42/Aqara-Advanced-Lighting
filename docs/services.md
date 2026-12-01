@@ -73,7 +73,7 @@ data:
 **Parameters:**
 
 - `entity_id` (required): Light entity or group to control
-- `preset` (optional): Aqara app preset effect -- dropdown selector with 24 built-in presets. You can also type the name of a custom preset you created in the frontend panel (case-insensitive)
+- `preset` (optional): Aqara app preset effect -- dropdown selector with 24 built-in presets, plus 29 for the H1 Outdoor Lights (listed as "H1: ..."). You can also type the name of a custom preset you created in the frontend panel (case-insensitive)
 - `effect` (required if no preset): Effect type -- dropdown selector with all available effects
 - `speed` (required if no preset): Animation speed (1-100%)
 - `color_1` through `color_8`: RGB color pickers (color_1 required if no preset, others optional)
@@ -175,7 +175,7 @@ data:
 **Parameters:**
 
 - `entity_id` (required): Light entity with segment support
-- `preset` (optional): Aqara app segment pattern preset (Preset 1 through Preset 12) -- dropdown selector with 12 built-in presets. You can also type the name of a custom pattern preset you created in the frontend panel (case-insensitive)
+- `preset` (optional): Aqara app segment pattern preset (Preset 1 through Preset 12) -- dropdown selector with 12 built-in presets, plus 8 static scenes for the H1 Outdoor Lights (listed as "H1: ..."). You can also type the name of a custom pattern preset you created in the frontend panel (case-insensitive)
 - `segment_colors` (required if no preset): List of segment/color pairs
   - `segment`: Segment number, range, keyword, or zone name (e.g., 1, "5-10", "odd", "even", "left side")
   - `color`: RGB color dict with r, g, b values (0-255)

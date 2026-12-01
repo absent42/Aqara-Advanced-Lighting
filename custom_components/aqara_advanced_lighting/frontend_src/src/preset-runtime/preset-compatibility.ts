@@ -1,5 +1,8 @@
 import type { FavoritePresetRef, FilteredPresets } from '../types';
 
+/** Zigbee model id of the Permanent Outdoor Lights H1. */
+export const H1_OUTDOOR_MODEL = 'lumi.models.4447_6206';
+
 /**
  * Returns capability flags from a list of selected entity device types.
  * Mirrors aqara-panel.ts:1399-1438 (_filterPresets) but without the
@@ -39,6 +42,7 @@ export function getCapabilityFlags(deviceTypes: string[]): FilteredPresets {
     t2Presets: [],
     t1mPresets: [],
     t1StripPresets: [],
+    h1OutdoorPresets: [],
   };
 }
 

@@ -20,7 +20,7 @@ import {
   renderDynamicSceneThumbnail,
 } from './preset-thumbnails';
 import { PANEL_TRANSLATIONS } from './panel-translations';
-import { getCapabilityFlags } from './preset-runtime/preset-compatibility';
+import { getCapabilityFlags, H1_OUTDOOR_MODEL } from './preset-runtime/preset-compatibility';
 import { buildMusicSyncCalls, getMusicSyncEffects } from './music-sync';
 import { normalizeH1SegmentCount } from './editor-constants';
 import { resolveFavorites } from './preset-runtime/preset-resolver';
@@ -253,7 +253,7 @@ export class AqaraPanel extends LitElement {
     const valid = this._prefs.state.favoritePresets.filter(ref => {
       switch (ref.type) {
         case 'effect': {
-          for (const key of ['t2_bulb', 't1m', 't1_strip'] as const) {
+          for (const key of ['t2_bulb', 't1m', 't1_strip', 'h1_outdoor'] as const) {
             if (this._presets?.dynamic_effects?.[key]?.some(p => p.id === ref.id)) return true;
           }
           return this._userPresets?.effect_presets?.some(p => p.id === ref.id) ?? false;
@@ -1422,6 +1422,17 @@ export class AqaraPanel extends LitElement {
     });
   }
 
+  /**
+   * Built-in segment patterns for one device type. Patterns made only for the
+   * H1 Outdoor Lights (the Aqara app's H1 scenes) are left out of the T1M and
+   * T1 Strip sections; the H1 also takes the T1 Strip patterns.
+   */
+  private _segmentPatternsFor(deviceType: string): SegmentPatternPreset[] {
+    const all = this._presets?.segment_patterns || [];
+    if (deviceType === 'h1_outdoor') return all;
+    return all.filter(p => !(p.device_types?.length && p.device_types.every(m => m === H1_OUTDOOR_MODEL)));
+  }
+
   private _filterPresets(): FilteredPresets {
     const deviceTypes = this._getSelectedDeviceTypes();
     const flags = getCapabilityFlags(deviceTypes);
@@ -1430,6 +1441,7 @@ export class AqaraPanel extends LitElement {
       t2Presets: flags.hasT2 ? (this._presets?.dynamic_effects.t2_bulb || []) : [],
       t1mPresets: flags.hasT1M ? (this._presets?.dynamic_effects.t1m || []) : [],
       t1StripPresets: flags.hasT1Strip ? (this._presets?.dynamic_effects.t1_strip || []) : [],
+      h1OutdoorPresets: flags.hasH1Outdoor ? (this._presets?.dynamic_effects.h1_outdoor || []) : [],
     };
   }
 
@@ -2881,8 +2893,8 @@ export class AqaraPanel extends LitElement {
             ${filtered.hasT1Strip && (filtered.t1StripPresets.length > 0 || this._getUserEffectPresetsForDeviceType('t1_strip').length > 0)
               ? this._renderDynamicEffectsSection(this._localize('devices.t1_strip'), filtered.t1StripPresets, 't1_strip')
               : ''}
-            ${filtered.hasH1Outdoor && this._getUserEffectPresetsForDeviceType('h1_outdoor').length > 0
-              ? this._renderDynamicEffectsSection(this._localize('devices.h1_outdoor'), [], 'h1_outdoor')
+            ${filtered.hasH1Outdoor && (filtered.h1OutdoorPresets.length > 0 || this._getUserEffectPresetsForDeviceType('h1_outdoor').length > 0)
+              ? this._renderDynamicEffectsSection(this._localize('devices.h1_outdoor'), filtered.h1OutdoorPresets, 'h1_outdoor')
               : ''}
           `
         : ''}
@@ -2893,14 +2905,14 @@ export class AqaraPanel extends LitElement {
 
       ${filtered.showSegmentPatterns && !this._hasIncompatibleLights
         ? html`
-            ${filtered.hasT1M && ((this._presets?.segment_patterns?.length ?? 0) > 0 || this._getUserPatternPresetsForDeviceType('t1m').length > 0)
-              ? this._renderSegmentPatternsSection(this._localize('devices.t1m'), this._presets?.segment_patterns || [], 't1m')
+            ${filtered.hasT1M && (this._segmentPatternsFor('t1m').length > 0 || this._getUserPatternPresetsForDeviceType('t1m').length > 0)
+              ? this._renderSegmentPatternsSection(this._localize('devices.t1m'), this._segmentPatternsFor('t1m'), 't1m')
               : ''}
-            ${filtered.hasT1Strip && ((this._presets?.segment_patterns?.length ?? 0) > 0 || this._getUserPatternPresetsForDeviceType('t1_strip').length > 0)
-              ? this._renderSegmentPatternsSection(this._localize('devices.t1_strip'), this._presets?.segment_patterns || [], 't1_strip')
+            ${filtered.hasT1Strip && (this._segmentPatternsFor('t1_strip').length > 0 || this._getUserPatternPresetsForDeviceType('t1_strip').length > 0)
+              ? this._renderSegmentPatternsSection(this._localize('devices.t1_strip'), this._segmentPatternsFor('t1_strip'), 't1_strip')
               : ''}
-            ${filtered.hasH1Outdoor && ((this._presets?.segment_patterns?.length ?? 0) > 0 || this._getUserPatternPresetsForDeviceType('h1_outdoor').length > 0)
-              ? this._renderSegmentPatternsSection(this._localize('devices.h1_outdoor'), this._presets?.segment_patterns || [], 'h1_outdoor')
+            ${filtered.hasH1Outdoor && (this._segmentPatternsFor('h1_outdoor').length > 0 || this._getUserPatternPresetsForDeviceType('h1_outdoor').length > 0)
+              ? this._renderSegmentPatternsSection(this._localize('devices.h1_outdoor'), this._segmentPatternsFor('h1_outdoor'), 'h1_outdoor')
               : ''}
           `
         : ''}

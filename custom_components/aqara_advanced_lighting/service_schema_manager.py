@@ -18,6 +18,7 @@ from homeassistant.helpers.service import (
 from .const import (
     DATA_PRESET_STORE,
     DOMAIN,
+    H1_MODELS,
     MODEL_T1M_20_SEGMENT,
     MODEL_T1M_26_SEGMENT,
     MODEL_T1_STRIP,
@@ -238,9 +239,10 @@ class ServiceSchemaManager:
         is_t2 = bool(device_set & _T2_MODELS)
         is_t1m = bool(device_set & _T1M_MODELS)
         is_strip = MODEL_T1_STRIP in device_set
+        is_h1 = bool(device_set & H1_MODELS)
 
         # Only prefix when targeting exactly one device category
-        categories = sum([is_t2, is_t1m, is_strip])
+        categories = sum([is_t2, is_t1m, is_strip, is_h1])
         if categories != 1:
             return name
 
@@ -250,5 +252,7 @@ class ServiceSchemaManager:
             return f"T1M: {name}"
         if is_strip:
             return f"T1 Strip: {name}"
+        if is_h1:
+            return f"H1: {name}"
 
         return name

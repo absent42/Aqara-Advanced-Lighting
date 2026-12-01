@@ -192,6 +192,7 @@ export interface PresetsData {
     t2_bulb: DynamicEffectPreset[];
     t1m: DynamicEffectPreset[];
     t1_strip: DynamicEffectPreset[];
+    h1_outdoor?: DynamicEffectPreset[];
   };
   segment_patterns: SegmentPatternPreset[];
   cct_sequences: CCTSequencePreset[];
@@ -213,6 +214,7 @@ export interface FilteredPresets {
   t2Presets: DynamicEffectPreset[];
   t1mPresets: DynamicEffectPreset[];
   t1StripPresets: DynamicEffectPreset[];
+  h1OutdoorPresets: DynamicEffectPreset[];
 }
 
 export interface Favorite {
