@@ -2,11 +2,15 @@
 
 All notable changes to the Aqara Advanced Lighting integration will be documented in this file.
 
-## [Unreleased]
+## [1.3.7] - Unreleased
 
 ### Added
 
   - Support for the Aqara Permanent Outdoor Lights H1 (`lumi.models.4447_6206`) on ZHA: 17 dynamic effects, per-pod segment patterns, gradients, blocks and segment sequences, CCT sequences, dynamic scenes and music sync with the light's microphone. The H1 uses Aqara's Lighting cluster (0xFC0F) rather than the 0xFCC0 attributes of the T1 family; effects and patterns are sent as previews, so they are not stored on the light. Long per-pod patterns use APS fragmentation on Silicon Labs coordinators.
+
+### Fixed
+
+  - On ZHA, saving segment zones in Device Config always failed with "Failed to save zones", and saved zones could not be loaded or deleted. The segment zones API only accepted the Zigbee2MQTT address format (`0x54ef441000a8e295`) and rejected the colon-separated format ZHA uses (`54:ef:44:10:00:a8:e2:95`), which is what the panel sends for ZHA devices. Both formats are now accepted. Zigbee2MQTT devices were not affected.
 
 ## [1.3.6] - 2026/10/05
 

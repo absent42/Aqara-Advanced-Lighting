@@ -1,5 +1,7 @@
 # Pull Request
 
+**Pull requests must target the `dev` branch, not `main`.**
+
 ## Description
 
 <!-- Provide a clear and concise description of what this PR does -->
@@ -107,7 +109,6 @@ Fixes #
 - [ ] `services.yaml` updated if services changed
 - [ ] `translations/en.json` updated if user-facing text changed
 - [ ] Code comments added for complex logic
-- [ ] `.claude/*.md` documentation updated if architecture/patterns changed
 
 ## Breaking Changes
 
