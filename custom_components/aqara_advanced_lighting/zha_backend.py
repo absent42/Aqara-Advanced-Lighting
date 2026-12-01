@@ -25,7 +25,6 @@ from .const import (
     H1_MUSIC_SYNC_EFFECTS,
     H1_MUSIC_SYNC_SENSITIVITY,
     MODEL_FRIENDLY_NAMES,
-    MUSIC_SYNC_EFFECT_STRETCH,
     MODEL_T1M_20_SEGMENT,
     MODEL_T1M_26_SEGMENT,
     MODEL_T1_STRIP,
@@ -111,6 +110,17 @@ EFFECT_ENUM_STRIP: dict[str, int] = {
     "flicker": 6,
     "dash": 7,
 }
+
+# Failures of an H1 request that are reported to the user as HomeAssistantError:
+# the client's own errors, malformed payloads, timeouts, and zigpy's
+# delivery/Zigbee errors (DeliveryError and other ZigbeeException subclasses).
+_H1_SEND_ERRORS: tuple[type[Exception], ...]
+try:
+    from zigpy.exceptions import ZigbeeException
+
+    _H1_SEND_ERRORS = (H1Error, h1p.H1ProtocolError, TimeoutError, ZigbeeException)
+except ImportError:  # pragma: no cover - zigpy is installed with ZHA (Z2M-only setups)
+    _H1_SEND_ERRORS = (H1Error, h1p.H1ProtocolError, TimeoutError)
 
 # ZHA supports everything the Z2M backend does plus the H1, which only has a
 # ZHA implementation (Aqara Lighting cluster 0xFC0F, see h1_protocol.py).
@@ -241,6 +251,8 @@ class ZHABackend:
         self._h1 = H1Client(hass)
         self._h1_pods: dict[str, list[h1p.PodColor]] = {}
         self._h1_effects: dict[str, DynamicEffect] = {}
+        # Serialises read-modify-send of the remembered pattern per light
+        self._h1_locks: dict[str, asyncio.Lock] = {}
 
     # --- Lifecycle ---
 
@@ -790,13 +802,21 @@ class ZHABackend:
     async def async_send_batch_effects(
         self,
         entity_effects: list[tuple[str, DynamicEffect]],
-    ) -> None:
-        """Send dynamic effects to multiple devices in parallel."""
+    ) -> dict[str, str]:
+        """Send dynamic effects to multiple devices in parallel.
+
+        Returns {entity_id: error message} for the sends that failed.
+        """
         tasks = [
             self.async_send_effect(entity_id, effect)
             for entity_id, effect in entity_effects
         ]
-        await asyncio.gather(*tasks, return_exceptions=True)
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+        return {
+            entity_id: str(result)
+            for (entity_id, _), result in zip(entity_effects, results, strict=True)
+            if isinstance(result, Exception)
+        }
 
     async def async_stop_effect(self, entity_id: str) -> None:
         """Stop the active effect by sending a solid RGB color.
@@ -1031,19 +1051,29 @@ class ZHABackend:
         Preview shows the effect without writing it to the light's flash, so
         effect changes (and speed changes, which resend the effect) do not
         wear the light's storage or fill its 32 user-effect slots. It holds
-        until the next effect or a normal colour/brightness command.
+        until the next effect or colour command; brightness changes keep it
+        (checked on an H1, firmware 0x23).
         """
         colors = [h1p.pack_rgb(c.r, c.g, c.b) for c in effect.effect_colors]
         if not colors:
             colors = [h1p.pack_xy(0.4578, 0.4101)]  # warm white
-        self._h1_forget(ieee_str)
-        try:
-            payload = h1p.build_dynamic_effect(
-                effect.effect.value, effect.effect_speed, colors[: h1p.MAX_EFFECT_COLORS]
+        colors = colors[: h1p.MAX_EFFECT_COLORS]
+        if len(colors) > h1p.MAX_UNFRAGMENTED_EFFECT_COLORS and not self._h1.can_fragment():
+            # 7-8 colours do not fit one Zigbee frame (an 8-colour effect is 77 bytes)
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="h1_too_many_colors",
+                translation_placeholders={
+                    "count": str(len(colors)),
+                    "max": str(h1p.MAX_UNFRAGMENTED_EFFECT_COLORS),
+                },
             )
+        try:
+            payload = h1p.build_dynamic_effect(effect.effect.value, effect.effect_speed, colors)
             await self._h1.preview_effect(ieee_str, payload)
-        except (H1Error, h1p.H1ProtocolError, TimeoutError) as err:
+        except _H1_SEND_ERRORS as err:
             raise self._h1_failed(ieee_str, f"effect {effect.effect.value}", err) from err
+        self._h1_forget(ieee_str)
         self._h1_effects[ieee_str] = effect
         _LOGGER.debug(
             "Sent H1 effect %s to %s (speed %d, %d colours)",
@@ -1071,10 +1101,10 @@ class ZHABackend:
             return False
         try:
             state = await self._h1.read_attribute(ieee_str, h1p.ATTR_EFFECT_OPERATION_STATE)
-        except (H1Error, TimeoutError) as err:
+            return int(state) == h1p.OPERATION_PREVIEWING
+        except Exception as err:  # noqa: BLE001 - any failure means "rebuild"
             _LOGGER.debug("H1 %s: could not read the effect state (%s)", ieee_str, err)
             return False
-        return int(state) == h1p.OPERATION_PREVIEWING
 
     async def _h1_send_segments(
         self,
@@ -1100,31 +1130,33 @@ class ZHABackend:
             for number in parse_segment_range(sc.segment, count):
                 updates[number] = pod
 
-        if len(updates) < count and await self._h1_pattern_still_showing(ieee_str):
-            pods = list(self._h1_pods[ieee_str])
-        else:
-            pods = self._h1_initial_pods(entity_id, count)
-        pods = (pods + [pods[-1]] * count)[:count]
-        for number, pod in updates.items():
-            pods[number - 1] = pod
+        async with self._h1_locks.setdefault(ieee_str, asyncio.Lock()):
+            if len(updates) < count and await self._h1_pattern_still_showing(ieee_str):
+                pods = list(self._h1_pods[ieee_str])
+            else:
+                pods = self._h1_initial_pods(entity_id, count)
+            pods = (pods + [pods[-1]] * count)[:count]
+            for number, pod in updates.items():
+                pods[number - 1] = pod
 
-        self._h1_forget(ieee_str)
-        try:
-            await self._h1.preview_effect(ieee_str, h1p.build_pod_pattern(pods))
-        except (H1Error, h1p.H1ProtocolError, TimeoutError) as err:
-            raise self._h1_failed(ieee_str, "pod pattern", err) from err
-        self._h1_pods[ieee_str] = pods
+            try:
+                await self._h1.preview_effect(ieee_str, h1p.build_pod_pattern(pods))
+            except _H1_SEND_ERRORS as err:
+                # The light still shows whatever it showed before: keep the memory
+                raise self._h1_failed(ieee_str, "pod pattern", err) from err
+            self._h1_forget(ieee_str)
+            self._h1_pods[ieee_str] = pods
         _LOGGER.debug("Sent H1 pod pattern to %s (%d pods)", entity_id, count)
 
     async def _h1_music_sync(
         self, ieee_str: str, enabled: bool, sensitivity: str, effect: str
     ) -> None:
         """Music sync (flow mode) on the H1's built-in microphone."""
-        self._h1_forget(ieee_str)
         try:
             if enabled:
                 if effect not in H1_MUSIC_SYNC_EFFECTS:
-                    effect = MUSIC_SYNC_EFFECT_STRETCH
+                    # The service validates this; never substitute silently
+                    raise H1Error(f"music sync effect {effect!r} is not available on the H1")
                 await self._h1.write_attribute(
                     ieee_str,
                     h1p.ATTR_FLOW_MODE_SENSITIVITY,
@@ -1137,8 +1169,9 @@ class ZHABackend:
             await self._h1.write_attribute(
                 ieee_str, h1p.ATTR_ENABLE_FLOW_MODE, h1p.ZCL_BOOL, 1 if enabled else 0
             )
-        except (H1Error, TimeoutError) as err:
+        except _H1_SEND_ERRORS as err:
             raise self._h1_failed(ieee_str, "music sync", err) from err
+        self._h1_forget(ieee_str)
         _LOGGER.debug(
             "H1 music sync on %s: enabled=%s effect=%s sensitivity=%s",
             ieee_str, enabled, effect, sensitivity,

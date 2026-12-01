@@ -141,6 +141,9 @@ DEFAULT_POD_COUNT: Final = 35
 MAX_POD_COUNT: Final = 64
 
 MAX_EFFECT_COLORS: Final = 8
+# Colours that still fit a PreviewEffect in one Zigbee frame: 7 colours make a
+# 70-byte frame (h1_client.MAX_UNFRAGMENTED_FRAME), 8 colours 77 bytes.
+MAX_UNFRAGMENTED_EFFECT_COLORS: Final = 7
 
 # Each pod holds 2 LED grid cells (LED IC chips); LedGridCount (key 9) counts
 # cells, so a whole 35-pod string is 70 cells. Confirmed on the lights: patterns

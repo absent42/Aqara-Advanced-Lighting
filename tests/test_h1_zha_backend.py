@@ -54,6 +54,7 @@ def _backend(state_xy: tuple[float, float] | None = None) -> ZHABackend:
     backend._h1 = MagicMock()
     backend._h1.preview_effect = AsyncMock()
     backend._h1.write_attribute = AsyncMock()
+    backend._h1.can_fragment = MagicMock(return_value=True)
     # EffectOperationState: our last pattern is still being previewed
     backend._h1.read_attribute = AsyncMock(return_value=p.OPERATION_PREVIEWING)
     return backend
@@ -146,9 +147,7 @@ async def test_segments_merge_into_remembered_pattern() -> None:
     assert segments[3][p.KEY_RELATIVE_LEVEL] == 50  # pod 35 at half brightness
 
 
-@pytest.mark.parametrize(
-    ("effect", "expected_mode"), [("pulse", 2), ("random", 1), ("blink", 4)]
-)
+@pytest.mark.parametrize(("effect", "expected_mode"), [("pulse", 2), ("blink", 4)])
 async def test_music_sync(effect: str, expected_mode: int) -> None:
     backend = _backend()
     await backend.async_send_music_sync(ENTITY, True, "high", effect)
@@ -226,3 +225,109 @@ async def test_failures_are_raised(operation: str) -> None:
         else:
             await backend.async_send_music_sync(ENTITY, True, "low", "pulse")
     assert backend._h1_pods == {} and backend._h1_effects == {}
+
+
+
+async def test_music_sync_never_substitutes_an_effect() -> None:
+    from homeassistant.exceptions import HomeAssistantError
+
+    backend = _backend()
+    with pytest.raises(HomeAssistantError):
+        await backend.async_send_music_sync(ENTITY, True, "low", "random")
+    backend._h1.write_attribute.assert_not_awaited()
+
+
+async def test_failed_pattern_keeps_the_remembered_one() -> None:
+    from homeassistant.exceptions import HomeAssistantError
+
+    from custom_components.aqara_advanced_lighting.h1_client import H1Error
+
+    backend = _backend()
+    await backend.async_send_segment_pattern(
+        ENTITY, [SegmentColor(segment="1-35", color=RGBColor(255, 0, 0))]
+    )
+    remembered = list(backend._h1_pods[IEEE])
+    backend._h1.preview_effect.side_effect = H1Error("no response")
+    with pytest.raises(HomeAssistantError):
+        await backend.async_send_segment_pattern(
+            ENTITY, [SegmentColor(segment=1, color=RGBColor(0, 255, 0))]
+        )
+    assert backend._h1_pods[IEEE] == remembered
+
+
+async def test_zigbee_delivery_errors_are_reported() -> None:
+    from homeassistant.exceptions import HomeAssistantError
+    from zigpy.exceptions import DeliveryError
+
+    backend = _backend()
+    backend._h1.preview_effect.side_effect = DeliveryError("Failed to deliver message")
+    with pytest.raises(HomeAssistantError) as err:
+        await backend.async_send_segment_pattern(
+            ENTITY, [SegmentColor(segment="1-35", color=RGBColor(255, 0, 0))]
+        )
+    assert err.value.translation_key == "h1_command_failed"
+    assert "deliver" in err.value.translation_placeholders["error"]
+
+
+async def test_state_read_errors_fall_back_to_a_rebuild() -> None:
+    from zigpy.exceptions import DeliveryError
+
+    backend = _backend(state_xy=(0.5, 0.4))
+    await backend.async_send_segment_pattern(
+        ENTITY, [SegmentColor(segment="1-35", color=RGBColor(255, 0, 0))]
+    )
+    backend._h1.read_attribute.side_effect = DeliveryError("Failed to deliver message")
+    await backend.async_send_segment_pattern(
+        ENTITY, [SegmentColor(segment=1, color=RGBColor(0, 255, 0))]
+    )
+    segments = backend._h1.preview_effect.await_args.args[1][p.KEY_SEGMENT_LIST]
+    assert segments[-1][p.KEY_COLOR_XY] == p.pack_xy(0.5, 0.4)
+
+
+async def test_overlapping_partial_updates_both_land() -> None:
+    import asyncio
+
+    backend = _backend()
+    await backend.async_send_segment_pattern(
+        ENTITY, [SegmentColor(segment="1-35", color=RGBColor(255, 0, 0))]
+    )
+
+    async def slow_preview(*args, **kwargs):
+        await asyncio.sleep(0.01)
+
+    backend._h1.preview_effect.side_effect = slow_preview
+    await asyncio.gather(
+        backend.async_send_segment_pattern(ENTITY, [SegmentColor(segment=1, color=RGBColor(0, 255, 0))]),
+        backend.async_send_segment_pattern(ENTITY, [SegmentColor(segment=35, color=RGBColor(0, 0, 255))]),
+    )
+    pods = backend._h1_pods[IEEE]
+    assert pods[0].color_xy == p.pack_rgb(0, 255, 0)
+    assert pods[34].color_xy == p.pack_rgb(0, 0, 255)
+
+
+async def test_eight_colours_need_fragmentation() -> None:
+    from homeassistant.exceptions import HomeAssistantError
+
+    backend = _backend()
+    backend._h1.can_fragment.return_value = False
+    eight = [RGBColor(255, i * 30, 0) for i in range(8)]
+    with pytest.raises(HomeAssistantError):
+        await backend.async_send_effect(
+            ENTITY, DynamicEffect(effect=EffectType.STARRY, effect_speed=20, effect_colors=eight)
+        )
+    backend._h1.preview_effect.assert_not_awaited()
+    await backend.async_send_effect(
+        ENTITY, DynamicEffect(effect=EffectType.STARRY, effect_speed=20, effect_colors=eight[:7])
+    )
+    backend._h1.preview_effect.assert_awaited_once()
+
+
+def test_seven_colour_effect_fits_one_frame() -> None:
+    from custom_components.aqara_advanced_lighting.h1_client import MAX_UNFRAGMENTED_FRAME
+
+    most = [p.pack_rgb(255, i * 30, 0) for i in range(p.MAX_UNFRAGMENTED_EFFECT_COLORS)]
+    data = p.encode_effect_data(p.build_dynamic_effect("starry", 100, most))
+    assert 5 + len(p.payload_preview_effect(data)) <= MAX_UNFRAGMENTED_FRAME
+    one_more = most + [p.pack_rgb(1, 2, 3)]
+    data = p.encode_effect_data(p.build_dynamic_effect("starry", 100, one_more))
+    assert 5 + len(p.payload_preview_effect(data)) > MAX_UNFRAGMENTED_FRAME

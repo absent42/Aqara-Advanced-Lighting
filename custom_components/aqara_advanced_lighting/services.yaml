@@ -2705,9 +2705,8 @@ set_music_sync:
               value: "high"
     audio_effect:
       name: Effect
-      description: Audio-reactive effect type.
+      description: Audio-reactive effect type. Defaults to Random on the T1 Strip and Stretch on the H1.
       required: false
-      default: "random"
       selector:
         select:
           options:

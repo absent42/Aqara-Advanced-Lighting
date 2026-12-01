@@ -15,7 +15,7 @@ import struct
 from typing import TYPE_CHECKING, Any, Final
 
 from . import h1_protocol as p
-from .aps_fragmentation import FragmentationError, send_fragmented
+from .aps_fragmentation import FragmentationError, is_supported, send_fragmented
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
@@ -78,6 +78,13 @@ class H1Client:
         return self._locks.setdefault(ieee, asyncio.Lock())
 
     # --- public commands ---
+
+    def can_fragment(self) -> bool:
+        """Whether this coordinator can send frames longer than one Zigbee packet."""
+        try:
+            return is_supported(self._gateway().application_controller)
+        except Exception:  # noqa: BLE001 - no gateway means no fragmentation
+            return False
 
     async def preview_effect(self, ieee: str, effect: dict[int, Any]) -> None:
         """Show an effect without saving it (stays until another effect or ZCL change)."""

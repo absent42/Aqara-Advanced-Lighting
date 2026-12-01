@@ -814,12 +814,12 @@ data:
 - `sensitivity` (optional): Audio sensitivity level (default: "low")
   - `"low"`: Lower microphone sensitivity
   - `"high"`: Higher microphone sensitivity
-- `audio_effect` (optional): Audio-reactive effect type (default: "random")
+- `audio_effect` (optional): Audio-reactive effect type (default: `"random"` on the T1 Strip, `"stretch"` on the H1). An effect the light does not have is refused
   - `"random"`: Random reactive effects
   - `"blink"`: Blink effect
   - `"rainbow"`: Rainbow effect
   - `"wave"`: Wave effect
-  - H1 Outdoor Lights: `"stretch"`, `"pulse"`, `"running"` or `"blink"` (other values fall back to `"stretch"`). On the H1, `"low"` and `"high"` sensitivity map to 30 and 80 on its 0-100 scale
+  - H1 Outdoor Lights: `"stretch"`, `"pulse"`, `"running"` or `"blink"`. On the H1, `"low"` and `"high"` sensitivity map to 30 and 80 on its 0-100 scale
 
 ---
 

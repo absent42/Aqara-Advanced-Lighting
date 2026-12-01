@@ -66,6 +66,12 @@ from ._helpers import (
 _LOGGER = logging.getLogger(__name__)
 
 
+# Models whose brightness is set before the segment pattern rather than after:
+# the T1 Strip's converter reads brightness from the device state, and the H1
+# then starts its pattern preview at that level instead of jumping to it after.
+_BRIGHTNESS_BEFORE_PATTERN = frozenset({MODEL_T1_STRIP}) | H1_MODELS
+
+
 def _preset_allows_model(allowed_device_types: list[str], model_id: str) -> bool:
     """Whether a segment preset made for allowed_device_types fits model_id.
 
@@ -182,9 +188,9 @@ async def handle_set_segment_pattern(hass: HomeAssistant, call: ServiceCall) -> 
         # Ensure light is on if requested (after capture)
         await _ensure_light_on(hass, entity_id, turn_on)
 
-        # For T1 Strip, set brightness BEFORE sending segment pattern
+        # For T1 Strip and H1, set brightness BEFORE sending segment pattern
         # Z2M converter reads brightness from device state, not from segment objects
-        if brightness is not None and aqara_device.model_id == MODEL_T1_STRIP:
+        if brightness is not None and aqara_device.model_id in _BRIGHTNESS_BEFORE_PATTERN:
             try:
                 await hass.services.async_call(
                     "light",
@@ -294,8 +300,8 @@ async def handle_set_segment_pattern(hass: HomeAssistant, call: ServiceCall) -> 
                 translation_placeholders={"device": aqara_device.name},
             ) from ex
 
-        # Set brightness using HA service for T1M only (T1 Strip brightness was already set above)
-        if brightness is not None and aqara_device.model_id != MODEL_T1_STRIP:
+        # Set brightness using HA service for T1M (T1 Strip and H1 brightness was already set above)
+        if brightness is not None and aqara_device.model_id not in _BRIGHTNESS_BEFORE_PATTERN:
             try:
                 await hass.services.async_call(
                     "light",
@@ -382,9 +388,9 @@ async def handle_create_gradient(hass: HomeAssistant, call: ServiceCall) -> None
         # Ensure light is on if requested
         await _ensure_light_on(hass, entity_id, turn_on)
 
-        # For T1 Strip, set brightness BEFORE sending gradient
+        # For T1 Strip and H1, set brightness BEFORE sending gradient
         # Z2M converter reads brightness from device state, not from segment objects
-        if brightness is not None and aqara_device.model_id == MODEL_T1_STRIP:
+        if brightness is not None and aqara_device.model_id in _BRIGHTNESS_BEFORE_PATTERN:
             try:
                 await hass.services.async_call(
                     "light",
@@ -483,8 +489,8 @@ async def handle_create_gradient(hass: HomeAssistant, call: ServiceCall) -> None
                 translation_placeholders={"device": aqara_device.name},
             ) from ex
 
-        # Set brightness using HA service for T1M only (T1 Strip brightness was already set above)
-        if brightness is not None and aqara_device.model_id != MODEL_T1_STRIP:
+        # Set brightness using HA service for T1M (T1 Strip and H1 brightness was already set above)
+        if brightness is not None and aqara_device.model_id not in _BRIGHTNESS_BEFORE_PATTERN:
             try:
                 await hass.services.async_call(
                     "light",
@@ -571,9 +577,9 @@ async def handle_create_blocks(hass: HomeAssistant, call: ServiceCall) -> None:
         # Ensure light is on if requested
         await _ensure_light_on(hass, entity_id, turn_on)
 
-        # For T1 Strip, set brightness BEFORE sending blocks
+        # For T1 Strip and H1, set brightness BEFORE sending blocks
         # Z2M converter reads brightness from device state, not from segment objects
-        if brightness is not None and aqara_device.model_id == MODEL_T1_STRIP:
+        if brightness is not None and aqara_device.model_id in _BRIGHTNESS_BEFORE_PATTERN:
             try:
                 await hass.services.async_call(
                     "light",
@@ -672,8 +678,8 @@ async def handle_create_blocks(hass: HomeAssistant, call: ServiceCall) -> None:
                 translation_placeholders={"device": aqara_device.name},
             ) from ex
 
-        # Set brightness using HA service for T1M only (T1 Strip brightness was already set above)
-        if brightness is not None and aqara_device.model_id != MODEL_T1_STRIP:
+        # Set brightness using HA service for T1M (T1 Strip and H1 brightness was already set above)
+        if brightness is not None and aqara_device.model_id not in _BRIGHTNESS_BEFORE_PATTERN:
             try:
                 await hass.services.async_call(
                     "light",

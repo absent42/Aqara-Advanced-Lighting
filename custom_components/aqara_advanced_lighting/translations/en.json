@@ -238,6 +238,15 @@
     },
     "h1_command_failed": {
       "message": "H1 Outdoor Lights {device}: {action} failed: {error}"
+    },
+    "effect_send_failed": {
+      "message": "The effect could not be sent to {entities}: {error}"
+    },
+    "music_sync_effect_not_supported": {
+      "message": "Music sync effect {effect} is not available on {device}. Use one of: {effects}."
+    },
+    "h1_too_many_colors": {
+      "message": "This coordinator can send H1 effects with up to {max} colours; {count} need APS fragmentation, which only Silicon Labs (EmberZNet) coordinators support."
     }
   },
   "issues": {

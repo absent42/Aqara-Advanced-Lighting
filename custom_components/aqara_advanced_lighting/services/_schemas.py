@@ -90,7 +90,6 @@ from ..const import (
     MIN_RGB_VALUE,
     MIN_SPEED,
     MIN_TRANSITION_TIME,
-    MUSIC_SYNC_EFFECT_RANDOM,
     MUSIC_SYNC_SENSITIVITY_LOW,
     SEGMENT_MODE_BLOCKS_EXPAND,
     SEGMENT_MODE_BLOCKS_REPEAT,
@@ -583,9 +582,8 @@ SERVICE_SET_MUSIC_SYNC_SCHEMA = vol.Schema(
         vol.Optional(ATTR_SENSITIVITY, default=MUSIC_SYNC_SENSITIVITY_LOW): vol.In(
             VALID_MUSIC_SYNC_SENSITIVITIES
         ),
-        vol.Optional(ATTR_AUDIO_EFFECT, default=MUSIC_SYNC_EFFECT_RANDOM): vol.In(
-            VALID_MUSIC_SYNC_EFFECTS
-        ),
+        # No default: it depends on the light (random on T1 Strip, stretch on H1)
+        vol.Optional(ATTR_AUDIO_EFFECT): vol.In(VALID_MUSIC_SYNC_EFFECTS),
     }
 )
 
