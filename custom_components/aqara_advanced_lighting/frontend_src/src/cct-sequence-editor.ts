@@ -3,7 +3,7 @@ import { customElement, property, state } from 'lit/decorators.js';
 import { HomeAssistant, CCTSequenceStep, ScheduleStep, UserCCTSequencePreset, DeviceContext, CCTEditorDraft, Translations } from './types';
 import { ReorderableStepsMixin, reorderableStepStyles } from './reorderable-steps-mixin';
 import { editorFormStyles, localize, loopModeOptions, endBehaviorOptions, renderInput } from './editor-constants';
-import { CCT_MIN_KELVIN, CCT_MAX_KELVIN, findClampedLights } from './cct-range';
+import { CCT_MIN_KELVIN, CCT_MAX_KELVIN, CCT_EXTENDED_MAX_KELVIN, cctMaxForLights, findClampedLights } from './cct-range';
 import { getEntityFriendlyName } from './entity-utils';
 
 interface EditableStep extends CCTSequenceStep {
@@ -950,12 +950,27 @@ export class CCTSequenceEditor extends ReorderableStepsMixin(LitElement) {
    * Warm temps get amber hues, cool temps get near-white with a slight cool tint.
    */
   private _colorTempToCSS(kelvin: number): string {
+    if (kelvin > CCT_MAX_KELVIN) {
+      // Above 6500K: near-white (235,240,255) -> cool blue-white (9000K: 205,220,255)
+      const u = Math.min(1, (kelvin - CCT_MAX_KELVIN) / (CCT_EXTENDED_MAX_KELVIN - CCT_MAX_KELVIN));
+      return `rgb(${Math.round(235 - u * 30)}, ${Math.round(240 - u * 20)}, 255)`;
+    }
     const t = Math.max(0, Math.min(1, (kelvin - CCT_MIN_KELVIN) / (CCT_MAX_KELVIN - CCT_MIN_KELVIN)));
     // Deep amber (2000K: 255,137,14) -> near-white with slight cool tint (6500K: 235,240,255)
     const r = Math.round(255 - t * 20);
     const g = Math.round(137 + t * 103);
     const b = Math.round(14 + t * 241);
     return `rgb(${r}, ${g}, ${b})`;
+  }
+
+  /**
+   * Editor ceiling: 6500K, or up to 9000K when a selected light can go cooler
+   * or a step already uses a cooler value (such as the built-in Focus preset).
+   */
+  private _cctMax(): number {
+    const lights = this.hass ? cctMaxForLights(this.hass.states, this.selectedEntities) : CCT_MAX_KELVIN;
+    const steps = Math.min(Math.max(CCT_MAX_KELVIN, ...this._activeColorTemps()), CCT_EXTENDED_MAX_KELVIN);
+    return Math.max(lights, steps);
   }
 
   /**
@@ -1294,7 +1309,7 @@ export class CCTSequenceEditor extends ReorderableStepsMixin(LitElement) {
                 color_temp: {
                   unit: 'kelvin',
                   min: CCT_MIN_KELVIN,
-                  max: CCT_MAX_KELVIN,
+                  max: this._cctMax(),
                 },
               }}
               .value=${step.color_temp}
@@ -1405,7 +1420,7 @@ export class CCTSequenceEditor extends ReorderableStepsMixin(LitElement) {
                 color_temp: {
                   unit: 'kelvin',
                   min: CCT_MIN_KELVIN,
-                  max: CCT_MAX_KELVIN,
+                  max: this._cctMax(),
                 },
               }}
               .value=${step.color_temp}
@@ -1480,7 +1495,7 @@ export class CCTSequenceEditor extends ReorderableStepsMixin(LitElement) {
                 color_temp: {
                   unit: 'kelvin',
                   min: CCT_MIN_KELVIN,
-                  max: CCT_MAX_KELVIN,
+                  max: this._cctMax(),
                 },
               }}
               .value=${step.color_temp}

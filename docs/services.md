@@ -381,16 +381,16 @@ data:
   - `"solar"`: Adapts color temperature based on the sun's elevation angle, polling every 60 seconds
 - `schedule_steps` (optional, required for schedule mode): List of time-of-day steps. Each step is an object with:
   - `time` (required): A fixed time (e.g., `"12:00"`) or a sun-relative offset (e.g., `"sunrise+30"`, `"sunset-60"`)
-  - `color_temp` (required): Color temperature in kelvin (2000-6500)
+  - `color_temp` (required): Color temperature in kelvin (2000-9000; each light is limited to its own range, 6500K for most lights)
   - `brightness` (required): Brightness level (1-255)
   - `label` (optional): Friendly name for the step (e.g., "Morning", "Midday")
 - `solar_steps` (optional, required for solar mode): List of solar elevation steps. Each step is an object with:
   - `sun_elevation` (required): Sun angle in degrees (-90 to 90)
-  - `color_temp` (required): Color temperature in kelvin (2000-6500)
+  - `color_temp` (required): Color temperature in kelvin (2000-9000; each light is limited to its own range, 6500K for most lights)
   - `brightness` (required): Brightness level (1-255)
   - `phase` (optional): When the step applies -- `"rising"` (sun ascending), `"setting"` (sun descending), or `"any"` (both). Default: `"any"`
 - **Step 1 fields** (required for standard mode if not using preset):
-  - `step_1_color_temp`: Color temperature in kelvin (2000-6500)
+  - `step_1_color_temp`: Color temperature in kelvin (2000-9000; each light is limited to its own range, 6500K for most lights)
   - `step_1_brightness`: Brightness level (1-255)
   - `step_1_transition`: Time in seconds to transition to this step (0-3600)
   - `step_1_hold`: Time to hold at this step after transition completes (0-3600)

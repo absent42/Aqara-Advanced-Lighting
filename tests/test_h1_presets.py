@@ -1,5 +1,8 @@
 """Tests for the H1 Outdoor Lights built-in presets (the Aqara app's scenes)."""
 
+from custom_components.aqara_advanced_lighting.capability_profile import (
+    clamp_color_temp_to_state,
+)
 from custom_components.aqara_advanced_lighting.const import (
     END_BEHAVIOR_MAINTAIN,
     LOOP_MODE_ONCE,
@@ -82,7 +85,7 @@ def test_white_scenes_are_cct_presets() -> None:
         PRESET_CCT_RELAX: ("Relax", 3500, 128),
         PRESET_CCT_NIGHT: ("Night", 2000, 3),
         PRESET_CCT_WARM: ("Warm", 2000, 255),
-        PRESET_CCT_FOCUS: ("Focus", 6500, 255),
+        PRESET_CCT_FOCUS: ("Focus", 9000, 255),
     }
     for key, (name, kelvin, brightness) in expected.items():
         data = CCT_SEQUENCE_PRESETS[key]
@@ -93,6 +96,23 @@ def test_white_scenes_are_cct_presets() -> None:
         # Builds without error, so the values pass the step validation.
         CCTSequenceStep(**step)
         assert (step["color_temp"], step["brightness"]) == (kelvin, brightness)
+
+
+
+def test_cct_steps_above_6500k_follow_each_light() -> None:
+    """A 9000K step runs at 9000K on the H1 and at the maximum of other lights."""
+
+    class _State:
+        def __init__(self, low: int, high: int) -> None:
+            self.attributes = {
+                "min_color_temp_kelvin": low,
+                "max_color_temp_kelvin": high,
+            }
+
+    assert clamp_color_temp_to_state(_State(2000, 9009), 9000) == 9000
+    assert clamp_color_temp_to_state(_State(2700, 6500), 9000) == 6500
+    assert clamp_color_temp_to_state(_State(2700, 6500), 6500) == 6500
+    assert clamp_color_temp_to_state(_State(2700, 6500), 4000) == 4000
 
 
 def test_panel_lists_h1_effect_presets() -> None:

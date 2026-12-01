@@ -1231,7 +1231,7 @@ CCT_SEQUENCE_PRESETS: Final[dict[str, dict[str, Any]]] = {
         "icon": "mdi:lightbulb-on",
         "steps": [
             {
-                "color_temp": 6500,  # the app uses 9000K; 6500K is the sequence maximum
+                "color_temp": 9000,  # lights with a lower maximum use their maximum
                 "brightness": 255,  # 100%
                 "transition": 1.0,
                 "hold": 0.0,

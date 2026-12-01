@@ -170,9 +170,11 @@ PROJECTION_DARK_THRESHOLD: Final = 0.12
 MIN_BRIGHTNESS_PERCENT: Final = 1  # Minimum percentage for UI
 MAX_BRIGHTNESS_PERCENT: Final = 100  # Maximum percentage for UI
 
-# CCT sequence input range; each light is clamped to its own reported range
+# CCT sequence input range; each light is clamped to its own reported range,
+# so a step above a light's maximum (6500K for most lights, 9000K for the H1
+# Outdoor Lights) runs at that maximum
 CCT_SEQUENCE_MIN_KELVIN: Final = 2000
-CCT_SEQUENCE_MAX_KELVIN: Final = 6500
+CCT_SEQUENCE_MAX_KELVIN: Final = 9000
 
 # Fallback range for lights that do not report min/max color temp
 MIN_COLOR_TEMP_KELVIN: Final = 2700

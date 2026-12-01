@@ -89,5 +89,5 @@ def test_cct_step_accepts_2000() -> None:
 
 
 def test_cct_step_rejects_1999() -> None:
-    with pytest.raises(ValueError, match="2000-6500K"):
+    with pytest.raises(ValueError, match="2000-9000K"):
         CCTSequenceStep(color_temp=1999, brightness=100, transition=0, hold=0)
