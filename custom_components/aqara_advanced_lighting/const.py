@@ -781,6 +781,11 @@ PRESET_CCT_MINDFUL_BREATHING: Final = "mindful_breathing"
 PRESET_CCT_CIRCADIAN: Final = "circadian"
 PRESET_CCT_SOLAR_WARM: Final = "solar_warm"
 PRESET_CCT_SOLAR_PRODUCTIVE: Final = "solar_productive"
+# Plain white scenes from the Aqara app (H1 Outdoor Lights scenes 0, 3, 25, 26)
+PRESET_CCT_RELAX: Final = "relax"
+PRESET_CCT_NIGHT: Final = "night"
+PRESET_CCT_WARM: Final = "warm"
+PRESET_CCT_FOCUS: Final = "focus"
 
 CCT_MODE_STANDARD: Final = "standard"
 CCT_MODE_SOLAR: Final = "solar"

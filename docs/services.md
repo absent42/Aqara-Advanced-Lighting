@@ -372,7 +372,7 @@ data:
 **Parameters:**
 
 - `entity_id` (required): Light entity or group to control. Works with any CCT-capable light, not just Aqara devices
-- `preset` (optional): Use a built-in preset ("goodnight", "wakeup", "mindful_breathing", "power_nap", "circadian", "solar_warm", "solar_productive") -- dropdown selector with 7 built-in presets. You can also type the name of a custom CCT sequence preset you created in the frontend panel (case-insensitive). When preset is selected, manual step/loop/end_behavior parameters are ignored
+- `preset` (optional): Use a built-in preset ("goodnight", "wakeup", "mindful_breathing", "power_nap", "circadian", "solar_warm", "solar_productive", and the Aqara app's plain white scenes "relax", "night", "warm", "focus") -- dropdown selector with 11 built-in presets. You can also type the name of a custom CCT sequence preset you created in the frontend panel (case-insensitive). When preset is selected, manual step/loop/end_behavior parameters are ignored
 - `turn_on` (optional): Turn light on before starting sequence (default: false)
 - Each light is limited to the color temperature range it reports; values outside it are clamped.
 - `mode` (optional): Sequence execution mode (default: "standard")

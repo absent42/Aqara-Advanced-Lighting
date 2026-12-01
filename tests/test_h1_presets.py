@@ -1,8 +1,14 @@
 """Tests for the H1 Outdoor Lights built-in presets (the Aqara app's scenes)."""
 
 from custom_components.aqara_advanced_lighting.const import (
+    END_BEHAVIOR_MAINTAIN,
+    LOOP_MODE_ONCE,
     MODEL_H1_OUTDOOR,
     MODEL_T1_STRIP,
+    PRESET_CCT_FOCUS,
+    PRESET_CCT_NIGHT,
+    PRESET_CCT_RELAX,
+    PRESET_CCT_WARM,
     PRESET_H1_4TH_OF_JULY,
     PRESET_H1_CHRISTMAS,
 )
@@ -10,8 +16,10 @@ from custom_components.aqara_advanced_lighting.h1_protocol import (
     H1_EFFECTS,
     MAX_UNFRAGMENTED_EFFECT_COLORS,
 )
+from custom_components.aqara_advanced_lighting.models import CCTSequenceStep
 from custom_components.aqara_advanced_lighting.panel import _build_presets_data
 from custom_components.aqara_advanced_lighting.presets import (
+    CCT_SEQUENCE_PRESETS,
     EFFECT_PRESETS,
     SEGMENT_PATTERN_PRESETS,
 )
@@ -66,6 +74,25 @@ def test_h1_pattern_presets_cover_one_string() -> None:
         assert len(data["segments"]) == 35, key
         assert _preset_allows_model(data["device_types"], MODEL_H1_OUTDOOR)
         assert not _preset_allows_model(data["device_types"], MODEL_T1_STRIP)
+
+
+def test_white_scenes_are_cct_presets() -> None:
+    """The app's plain white scenes are one-step CCT presets that stay on."""
+    expected = {
+        PRESET_CCT_RELAX: ("Relax", 3500, 128),
+        PRESET_CCT_NIGHT: ("Night", 2000, 3),
+        PRESET_CCT_WARM: ("Warm", 2000, 255),
+        PRESET_CCT_FOCUS: ("Focus", 6500, 255),
+    }
+    for key, (name, kelvin, brightness) in expected.items():
+        data = CCT_SEQUENCE_PRESETS[key]
+        assert data["name"] == name
+        assert data["loop_mode"] == LOOP_MODE_ONCE
+        assert data["end_behavior"] == END_BEHAVIOR_MAINTAIN
+        (step,) = data["steps"]
+        # Builds without error, so the values pass the step validation.
+        CCTSequenceStep(**step)
+        assert (step["color_temp"], step["brightness"]) == (kelvin, brightness)
 
 
 def test_panel_lists_h1_effect_presets() -> None:

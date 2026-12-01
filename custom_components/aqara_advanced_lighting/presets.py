@@ -94,7 +94,11 @@ from .const import (
     PRESET_CCT_GOODNIGHT,
     PRESET_CCT_MINDFUL_BREATHING,
     PRESET_CCT_POWER_NAP,
+    PRESET_CCT_FOCUS,
+    PRESET_CCT_NIGHT,
+    PRESET_CCT_RELAX,
     PRESET_CCT_SOLAR_PRODUCTIVE,
+    PRESET_CCT_WARM,
     PRESET_CCT_SOLAR_WARM,
     PRESET_CCT_WAKEUP,
     PRESET_SEGMENT_1,
@@ -1176,6 +1180,64 @@ CCT_SEQUENCE_PRESETS: Final[dict[str, dict[str, Any]]] = {
             {"time": "sunset+90", "color_temp": 2700, "brightness": 153, "label": "Night"},
         ],
         "loop_mode": LOOP_MODE_CONTINUOUS,
+        "end_behavior": END_BEHAVIOR_MAINTAIN,
+    },
+    # Plain white scenes from the Aqara app: one step that stays on.
+    PRESET_CCT_RELAX: {
+        "name": "Relax",
+        "icon": "mdi:sofa",
+        "steps": [
+            {
+                "color_temp": 3500,
+                "brightness": 128,  # 50%
+                "transition": 1.0,
+                "hold": 0.0,
+            },
+        ],
+        "loop_mode": LOOP_MODE_ONCE,
+        "end_behavior": END_BEHAVIOR_MAINTAIN,
+    },
+    PRESET_CCT_NIGHT: {
+        "name": "Night",
+        "icon": "mdi:moon-waning-crescent",
+        "steps": [
+            {
+                "color_temp": 2000,
+                # 1% of the app's scene; level 1 can switch the H1 off
+                "brightness": 3,
+                "transition": 1.0,
+                "hold": 0.0,
+            },
+        ],
+        "loop_mode": LOOP_MODE_ONCE,
+        "end_behavior": END_BEHAVIOR_MAINTAIN,
+    },
+    PRESET_CCT_WARM: {
+        "name": "Warm",
+        "icon": "mdi:fireplace",
+        "steps": [
+            {
+                "color_temp": 2000,
+                "brightness": 255,  # 100%
+                "transition": 1.0,
+                "hold": 0.0,
+            },
+        ],
+        "loop_mode": LOOP_MODE_ONCE,
+        "end_behavior": END_BEHAVIOR_MAINTAIN,
+    },
+    PRESET_CCT_FOCUS: {
+        "name": "Focus",
+        "icon": "mdi:lightbulb-on",
+        "steps": [
+            {
+                "color_temp": 6500,  # the app uses 9000K; 6500K is the sequence maximum
+                "brightness": 255,  # 100%
+                "transition": 1.0,
+                "hold": 0.0,
+            },
+        ],
+        "loop_mode": LOOP_MODE_ONCE,
         "end_behavior": END_BEHAVIOR_MAINTAIN,
     },
 }
