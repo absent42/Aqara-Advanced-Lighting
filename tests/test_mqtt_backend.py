@@ -20,7 +20,7 @@ from custom_components.aqara_advanced_lighting.const import (
     DOMAIN,
 )
 
-from pytest_homeassistant_custom_component.common import (
+from pytest_homeassistant.common import (
     MockConfigEntry,
     async_fire_time_changed,
 )

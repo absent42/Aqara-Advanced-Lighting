@@ -47,37 +47,44 @@ tests/
 └── README.md                              # This file
 ```
 
-The Python suite contains roughly 768 tests across 40 files. The frontend has its own Vitest suite (121 tests) under `custom_components/aqara_advanced_lighting/frontend_src/`; see [the frontend README](../custom_components/aqara_advanced_lighting/frontend_src/README.md#testing) for details.
+The Python suite contains roughly 819 tests across 44 files. The frontend has its own Vitest suite under `custom_components/aqara_advanced_lighting/frontend_src/`; see [the frontend README](../custom_components/aqara_advanced_lighting/frontend_src/README.md#testing) for details.
 
 ## Running tests
 
-The `pytest-homeassistant-custom-component` plugin auto-loads via entrypoints and imports Unix-only modules (`fcntl`, `resource`), so it fails on Windows. Use this command to bypass it:
-
 ```bash
-PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest -p asyncio --override-ini="asyncio_mode=auto" --noconftest tests/ -v
+scripts/run-tests.sh
 ```
 
-- **Single file**: append the file path, e.g. `... tests/test_entity_controller.py -v`
-- **Filter by name**: add `-k "test_name_pattern"`
+The script checks that Home Assistant and `pytest-homeassistant` are importable, then runs pytest from the repository root. Any pytest arguments are passed through:
+
+- **Single file**: `scripts/run-tests.sh tests/test_entity_controller.py -v`
+- **Filter by name**: `scripts/run-tests.sh -k "test_name_pattern"`
 - **Stop on first failure**: add `-x`
 
+In a Home Assistant core dev container, run it inside the container, where `pytest-homeassistant` is already installed from core's `packages/pytest-homeassistant`.
+
 ### Install test dependencies
+
+Outside a core dev container, install the `pytest-homeassistant` release matching your Home Assistant version (it requires Python 3.14.2 or newer):
 
 ```bash
 pip install -r requirements_test.txt
 ```
 
+Do not install `pytest-homeassistant-custom-component` alongside it; the two supply overlapping fixtures.
+
 ### Run with coverage report
 
 ```bash
-pytest --cov=custom_components.aqara_advanced_lighting --cov-report=term-missing
+scripts/run-tests.sh --cov=custom_components.aqara_advanced_lighting --cov-report=term-missing
 ```
 
 ## Shared fixtures (conftest.py)
 
+Custom integrations are enabled by default by the `pytest-homeassistant` `hass` fixture, so no fixture is needed for that.
+
 | Fixture | Purpose |
 |---------|---------|
-| `auto_enable_custom_integrations` | Automatically enables custom integrations for all tests |
 | `mock_mqtt_client` | Mocks `homeassistant.components.mqtt.async_subscribe` |
 | `mock_setup_entry` | Mocks `async_setup_entry` to return True |
 | `mock_z2m_validation` | Mocks Z2M base topic validation to always succeed |
@@ -442,14 +449,12 @@ Device automation triggers for sequences and effects.
 
 ### Dependencies
 
-- `pytest` - test framework
-- `pytest-homeassistant-custom-component` - Home Assistant test utilities
-- `pytest-asyncio` - async test support
+- `pytest-homeassistant` - Home Assistant test utilities, published by Home Assistant core; pins `pytest` and `pytest-asyncio`
 - `pytest-cov` - coverage reporting
 
 ### Environment
 
-Tests use the `pytest-homeassistant-custom-component` plugin which provides:
+Tests use the `pytest-homeassistant` plugin, which loads automatically and provides:
 - Mock Home Assistant core
 - Mock config entries
 - MQTT mocking utilities
@@ -468,7 +473,7 @@ Tests use the `pytest-homeassistant-custom-component` plugin which provides:
 Common fixtures are defined in `conftest.py`:
 
 ```python
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 async def test_my_feature(hass: HomeAssistant, mock_config_entry: MockConfigEntry):
     """Test my feature."""
