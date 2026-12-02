@@ -4,7 +4,6 @@ import asyncio
 import logging
 from typing import Any
 
-from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
@@ -52,13 +51,14 @@ from ..segment_utils import (
 )
 
 from ._helpers import (
+    _aqara_entity_filter,
     _ensure_light_on,
     _get_actual_segment_count,
     _get_context_and_record,
     _get_instance_components_for_entity,
     _get_zones_for_device,
     _normalize_color_to_rgb,
-    _resolve_entity_ids,
+    _resolve_target_entity_ids,
     _validate_supported_entities,
 )
 
@@ -66,10 +66,9 @@ _LOGGER = logging.getLogger(__name__)
 
 async def handle_set_segment_pattern(hass: HomeAssistant, call: ServiceCall) -> None:
     """Handle set_segment_pattern service call."""
-    entity_ids: list[str] = call.data[ATTR_ENTITY_ID]
 
-    # Resolve groups to individual entities
-    resolved_entity_ids = _resolve_entity_ids(hass, entity_ids)
+    # Resolve the target to individual lights
+    resolved_entity_ids = _resolve_target_entity_ids(hass, call.data, _aqara_entity_filter(hass, supports_segment_addressing))
 
     # Validate all entities are supported Aqara devices
     _validate_supported_entities(hass, resolved_entity_ids)
@@ -299,10 +298,9 @@ async def handle_set_segment_pattern(hass: HomeAssistant, call: ServiceCall) -> 
 
 async def handle_create_gradient(hass: HomeAssistant, call: ServiceCall) -> None:
     """Handle create_gradient service call."""
-    entity_ids: list[str] = call.data[ATTR_ENTITY_ID]
 
-    # Resolve groups to individual entities
-    resolved_entity_ids = _resolve_entity_ids(hass, entity_ids)
+    # Resolve the target to individual lights
+    resolved_entity_ids = _resolve_target_entity_ids(hass, call.data, _aqara_entity_filter(hass, supports_segment_addressing))
 
     # Validate all entities are supported Aqara devices
     _validate_supported_entities(hass, resolved_entity_ids)
@@ -488,10 +486,9 @@ async def handle_create_gradient(hass: HomeAssistant, call: ServiceCall) -> None
 
 async def handle_create_blocks(hass: HomeAssistant, call: ServiceCall) -> None:
     """Handle create_blocks service call."""
-    entity_ids: list[str] = call.data[ATTR_ENTITY_ID]
 
-    # Resolve groups to individual entities
-    resolved_entity_ids = _resolve_entity_ids(hass, entity_ids)
+    # Resolve the target to individual lights
+    resolved_entity_ids = _resolve_target_entity_ids(hass, call.data, _aqara_entity_filter(hass, supports_segment_addressing))
 
     # Validate all entities are supported Aqara devices
     _validate_supported_entities(hass, resolved_entity_ids)

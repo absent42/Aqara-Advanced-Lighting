@@ -1,11 +1,18 @@
 """Helper functions for Aqara Advanced Lighting services."""
 
 import asyncio
+from collections.abc import Callable, Mapping
 import logging
 from typing import Any
 
+from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.target import (
+    TargetSelection,
+    async_extract_referenced_entity_ids,
+)
 
 from ..backend_protocol import DeviceBackend
 from ..const import (
@@ -273,6 +280,83 @@ def _resolve_entity_ids(hass: HomeAssistant, entity_ids: list[str]) -> list[str]
     for entity_id in entity_ids:
         _add(entity_id)
     return resolved
+
+def _has_target(data: Mapping[str, Any]) -> bool:
+    """Return whether service call data names any entity, device, area, floor or label."""
+    return TargetSelection(data).has_any_target
+
+def _resolve_target_entity_ids(
+    hass: HomeAssistant,
+    data: Mapping[str, Any],
+    indirect_filter: Callable[[str], bool] | None = None,
+) -> list[str]:
+    """Resolve a service call target to individual light entity IDs.
+
+    Entities named in entity_id keep their order and are left to the caller
+    to validate. Lights reached through a device, area, floor or label follow
+    in sorted order, keeping only those indirect_filter accepts. The exclude
+    block is applied on cores that support it. Light groups are expanded.
+
+    Raises:
+        ServiceValidationError: If the call has no target, or it resolves to
+            no lights
+    """
+    selection = TargetSelection(data)
+    if not selection.has_any_target:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="no_target",
+        )
+
+    selected = async_extract_referenced_entity_ids(hass, selection, expand_group=False)
+    direct = [
+        entity_id
+        for entity_id in cv.ensure_list(data.get(ATTR_ENTITY_ID))
+        if entity_id in selected.referenced
+    ]
+    indirect = sorted(
+        entity_id
+        for entity_id in selected.indirectly_referenced
+        if entity_id.startswith("light.") and entity_id not in selected.referenced
+    )
+
+    resolved = _resolve_entity_ids(hass, direct)
+    seen = set(resolved)
+    for entity_id in _resolve_entity_ids(hass, indirect):
+        if entity_id in seen:
+            continue
+        if indirect_filter is not None and not indirect_filter(entity_id):
+            continue
+        seen.add(entity_id)
+        resolved.append(entity_id)
+
+    if not resolved:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="no_target_lights",
+        )
+    return resolved
+
+def _aqara_entity_filter(
+    hass: HomeAssistant, model_check: Callable[[str], bool] | None = None
+) -> Callable[[str], bool]:
+    """Build an indirect target filter accepting supported Aqara lights.
+
+    Args:
+        hass: Home Assistant instance
+        model_check: Optional further check on the device's model ID
+    """
+
+    def _accept(entity_id: str) -> bool:
+        if not _is_aqara_entity(hass, entity_id):
+            return False
+        if model_check is None:
+            return True
+        backend = _get_backend_for_entity(hass, entity_id)
+        device = backend.get_device_for_entity(entity_id) if backend else None
+        return device is not None and model_check(device.model_id)
+
+    return _accept
 
 def _validate_supported_entities(hass: HomeAssistant, entity_ids: list[str]) -> None:
     """Validate that all entities are supported Aqara devices.

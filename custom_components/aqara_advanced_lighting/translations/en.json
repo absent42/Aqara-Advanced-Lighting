@@ -200,6 +200,12 @@
     "color_invalid_type": {
       "message": "Invalid color format: expected dict or list, got {type}. Please provide colors as either a dictionary (XY or RGB) or a list [r, g, b]."
     },
+    "no_target": {
+      "message": "Select at least one light, device, area, floor or label to target."
+    },
+    "no_target_lights": {
+      "message": "The selected target contains no lights this action supports."
+    },
     "unsupported_entities": {
       "message": "The following entities are not supported Aqara devices: {entity_list}. Please select only Aqara T1, T1M, T1 Strip, or T2 bulb entities that are connected via Zigbee2MQTT or ZHA."
     },

@@ -34,11 +34,11 @@ from ..models import DynamicScene, DynamicSceneColor
 from ..presets import DYNAMIC_SCENE_PRESETS
 from ._helpers import (
     _get_dynamic_scene_manager,
+    _has_target,
     _is_valid_light_entity,
-    _resolve_entity_ids,
+    _resolve_target_entity_ids,
 )
 
-from homeassistant.const import ATTR_ENTITY_ID
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -70,14 +70,13 @@ async def handle_start_dynamic_scene(hass: HomeAssistant, call: ServiceCall) -> 
     Dynamic scenes use HA service calls (light.turn_on with xy_color) and
     work with both Aqara and generic RGB-capable lights.
     """
-    entity_ids: list[str] = call.data[ATTR_ENTITY_ID]
     preset_name: str | None = call.data.get(ATTR_PRESET)
     # scene_name is used for display tracking when colors are passed
     # directly (not via preset lookup)
     display_name: str | None = preset_name or call.data.get("scene_name")
 
-    # Resolve groups to individual entities
-    entity_ids = _resolve_entity_ids(hass, entity_ids)
+    # Resolve the target to individual lights
+    entity_ids = _resolve_target_entity_ids(hass, call.data)
 
     # Filter to valid light entities (Aqara or generic)
     valid_entity_ids = [
@@ -233,7 +232,9 @@ async def handle_start_dynamic_scene(hass: HomeAssistant, call: ServiceCall) -> 
 
 async def handle_stop_dynamic_scene(hass: HomeAssistant, call: ServiceCall) -> None:
     """Handle stop_dynamic_scene service call."""
-    entity_ids: list[str] | None = call.data.get(ATTR_ENTITY_ID)
+    entity_ids: list[str] | None = (
+        _resolve_target_entity_ids(hass, call.data) if _has_target(call.data) else None
+    )
     restore_state: bool | None = call.data.get(ATTR_RESTORE_STATE)
     manager = _get_dynamic_scene_manager(hass)
 
@@ -259,12 +260,12 @@ async def handle_stop_dynamic_scene(hass: HomeAssistant, call: ServiceCall) -> N
 
 async def handle_pause_dynamic_scene(hass: HomeAssistant, call: ServiceCall) -> None:
     """Handle pause_dynamic_scene service call."""
-    entity_ids: list[str] = call.data[ATTR_ENTITY_ID]
+    entity_ids = _resolve_target_entity_ids(hass, call.data)
     manager = _get_dynamic_scene_manager(hass)
     manager.pause_scene(entity_ids)
 
 async def handle_resume_dynamic_scene(hass: HomeAssistant, call: ServiceCall) -> None:
     """Handle resume_dynamic_scene service call."""
-    entity_ids: list[str] = call.data[ATTR_ENTITY_ID]
+    entity_ids = _resolve_target_entity_ids(hass, call.data)
     manager = _get_dynamic_scene_manager(hass)
     manager.resume_scene(entity_ids)

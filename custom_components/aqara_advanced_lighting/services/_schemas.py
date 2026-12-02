@@ -138,6 +138,14 @@ RGB_COLOR_LIST_SCHEMA = vol.All(
 # Flexible color schema that accepts both RGB and XY formats
 COLOR_SCHEMA = vol.Any(RGB_COLOR_SCHEMA, XY_COLOR_SCHEMA, RGB_COLOR_LIST_SCHEMA)
 
+# Service call target: entity_id, device_id, area_id, floor_id, label_id and,
+# on cores that support it, exclude. Every key is optional here; the handlers
+# require at least one. cv.entity_ids keeps comma-separated entity lists valid.
+TARGET_FIELDS: dict = {
+    **cv.TARGET_FIELDS,
+    vol.Optional(ATTR_ENTITY_ID): cv.entity_ids,
+}
+
 # Segment color schema
 SEGMENT_COLOR_SCHEMA = vol.Schema(
     {
@@ -149,7 +157,7 @@ SEGMENT_COLOR_SCHEMA = vol.Schema(
 # Service schemas
 SERVICE_SET_DYNAMIC_EFFECT_SCHEMA = vol.Schema(
     {
-        vol.Required(ATTR_ENTITY_ID): cv.entity_ids,
+        **TARGET_FIELDS,
         vol.Optional(ATTR_PRESET): cv.string,
         vol.Optional(ATTR_EFFECT): cv.string,
         vol.Optional(ATTR_SPEED): vol.All(
@@ -195,7 +203,7 @@ SERVICE_SET_DYNAMIC_EFFECT_SCHEMA = vol.Schema(
 
 SERVICE_STOP_EFFECT_SCHEMA = vol.Schema(
     {
-        vol.Required(ATTR_ENTITY_ID): cv.entity_ids,
+        **TARGET_FIELDS,
         vol.Optional(ATTR_RESTORE_STATE, default=True): cv.boolean,
         vol.Optional(ATTR_Z2M_BASE_TOPIC): cv.string,
     }
@@ -203,7 +211,7 @@ SERVICE_STOP_EFFECT_SCHEMA = vol.Schema(
 
 SERVICE_SET_SEGMENT_PATTERN_SCHEMA = vol.Schema(
     {
-        vol.Required(ATTR_ENTITY_ID): cv.entity_ids,
+        **TARGET_FIELDS,
         vol.Optional(ATTR_PRESET): cv.string,
         vol.Optional(ATTR_SEGMENT_COLORS): [SEGMENT_COLOR_SCHEMA],
         vol.Optional(ATTR_BRIGHTNESS): vol.All(
@@ -219,7 +227,7 @@ SERVICE_SET_SEGMENT_PATTERN_SCHEMA = vol.Schema(
 
 SERVICE_CREATE_GRADIENT_SCHEMA = vol.Schema(
     {
-        vol.Required(ATTR_ENTITY_ID): cv.entity_ids,
+        **TARGET_FIELDS,
         # Individual color pickers (color_1 and color_2 are required, 3-6 are optional)
         # Accept RGB list [r,g,b], RGB dict {r,g,b}, or XY dict {x,y}
         vol.Required(ATTR_COLOR_1): COLOR_SCHEMA,
@@ -242,7 +250,7 @@ SERVICE_CREATE_GRADIENT_SCHEMA = vol.Schema(
 
 SERVICE_CREATE_BLOCKS_SCHEMA = vol.Schema(
     {
-        vol.Required(ATTR_ENTITY_ID): cv.entity_ids,
+        **TARGET_FIELDS,
         # Individual color pickers (color_1 is required, 2-6 are optional)
         # Accept RGB list [r,g,b], RGB dict {r,g,b}, or XY dict {x,y}
         vol.Required(ATTR_COLOR_1): COLOR_SCHEMA,
@@ -329,7 +337,7 @@ def _add_segment_step_fields(schema_dict: dict, step_num: int) -> None:
 
 # Build CCT sequence service schema with individual step fields
 _cct_sequence_schema_dict = {
-    vol.Required(ATTR_ENTITY_ID): cv.entity_ids,
+    **TARGET_FIELDS,
     vol.Optional(ATTR_PRESET): cv.string,  # Preset name (optional)
     vol.Optional(ATTR_TURN_ON, default=False): cv.boolean,
     vol.Optional(ATTR_SYNC, default=True): cv.boolean,
@@ -399,7 +407,7 @@ SERVICE_START_CCT_SEQUENCE_SCHEMA = vol.Schema(_cct_sequence_schema_dict)
 
 SERVICE_STOP_CCT_SEQUENCE_SCHEMA = vol.Schema(
     {
-        vol.Required(ATTR_ENTITY_ID): cv.entity_ids,
+        **TARGET_FIELDS,
         vol.Optional(ATTR_RESTORE_STATE, default=True): cv.boolean,
         vol.Optional(ATTR_Z2M_BASE_TOPIC): cv.string,
     }
@@ -407,21 +415,21 @@ SERVICE_STOP_CCT_SEQUENCE_SCHEMA = vol.Schema(
 
 SERVICE_PAUSE_CCT_SEQUENCE_SCHEMA = vol.Schema(
     {
-        vol.Required(ATTR_ENTITY_ID): cv.entity_ids,
+        **TARGET_FIELDS,
         vol.Optional(ATTR_Z2M_BASE_TOPIC): cv.string,
     }
 )
 
 SERVICE_RESUME_CCT_SEQUENCE_SCHEMA = vol.Schema(
     {
-        vol.Required(ATTR_ENTITY_ID): cv.entity_ids,
+        **TARGET_FIELDS,
         vol.Optional(ATTR_Z2M_BASE_TOPIC): cv.string,
     }
 )
 
 # Build segment sequence service schema with individual step fields
 _segment_sequence_schema_dict = {
-    vol.Required(ATTR_ENTITY_ID): cv.entity_ids,
+    **TARGET_FIELDS,
     vol.Optional(ATTR_PRESET): cv.string,  # Preset name (optional)
     vol.Optional(ATTR_TURN_ON, default=False): cv.boolean,
     vol.Optional(ATTR_SYNC, default=True): cv.boolean,
@@ -457,7 +465,7 @@ SERVICE_START_SEGMENT_SEQUENCE_SCHEMA = vol.Schema(_segment_sequence_schema_dict
 
 SERVICE_STOP_SEGMENT_SEQUENCE_SCHEMA = vol.Schema(
     {
-        vol.Required(ATTR_ENTITY_ID): cv.entity_ids,
+        **TARGET_FIELDS,
         vol.Optional(ATTR_RESTORE_STATE, default=True): cv.boolean,
         vol.Optional(ATTR_Z2M_BASE_TOPIC): cv.string,
     }
@@ -465,14 +473,14 @@ SERVICE_STOP_SEGMENT_SEQUENCE_SCHEMA = vol.Schema(
 
 SERVICE_PAUSE_SEGMENT_SEQUENCE_SCHEMA = vol.Schema(
     {
-        vol.Required(ATTR_ENTITY_ID): cv.entity_ids,
+        **TARGET_FIELDS,
         vol.Optional(ATTR_Z2M_BASE_TOPIC): cv.string,
     }
 )
 
 SERVICE_RESUME_SEGMENT_SEQUENCE_SCHEMA = vol.Schema(
     {
-        vol.Required(ATTR_ENTITY_ID): cv.entity_ids,
+        **TARGET_FIELDS,
         vol.Optional(ATTR_Z2M_BASE_TOPIC): cv.string,
     }
 )
@@ -491,7 +499,7 @@ DYNAMIC_SCENE_COLOR_SCHEMA = vol.Schema(
 # Dynamic scene service schemas
 SERVICE_START_DYNAMIC_SCENE_SCHEMA = vol.Schema(
     {
-        vol.Required(ATTR_ENTITY_ID): cv.entity_ids,
+        **TARGET_FIELDS,
         vol.Exclusive(ATTR_PRESET, "scene_source"): cv.string,
         vol.Exclusive("colors", "scene_source"): vol.All(
             cv.ensure_list,
@@ -559,26 +567,26 @@ SERVICE_START_DYNAMIC_SCENE_SCHEMA = vol.Schema(
 
 SERVICE_STOP_DYNAMIC_SCENE_SCHEMA = vol.Schema(
     {
-        vol.Optional(ATTR_ENTITY_ID): cv.entity_ids,
+        **TARGET_FIELDS,
         vol.Optional(ATTR_RESTORE_STATE): cv.boolean,
     }
 )
 
 SERVICE_PAUSE_DYNAMIC_SCENE_SCHEMA = vol.Schema(
     {
-        vol.Required(ATTR_ENTITY_ID): cv.entity_ids,
+        **TARGET_FIELDS,
     }
 )
 
 SERVICE_RESUME_DYNAMIC_SCENE_SCHEMA = vol.Schema(
     {
-        vol.Required(ATTR_ENTITY_ID): cv.entity_ids,
+        **TARGET_FIELDS,
     }
 )
 
 SERVICE_SET_MUSIC_SYNC_SCHEMA = vol.Schema(
     {
-        vol.Required(ATTR_ENTITY_ID): cv.entity_ids,
+        **TARGET_FIELDS,
         vol.Required(ATTR_ENABLED): cv.boolean,
         vol.Optional(ATTR_SENSITIVITY, default=MUSIC_SYNC_SENSITIVITY_LOW): vol.In(
             VALID_MUSIC_SYNC_SENSITIVITIES
@@ -591,7 +599,7 @@ SERVICE_SET_MUSIC_SYNC_SCHEMA = vol.Schema(
 
 SERVICE_START_CIRCADIAN_MODE_SCHEMA = vol.Schema(
     {
-        vol.Required(ATTR_ENTITY_ID): cv.entity_ids,
+        **TARGET_FIELDS,
         vol.Optional(ATTR_PRESET): cv.string,
         vol.Optional("solar_steps"): vol.All(
             cv.ensure_list, [SOLAR_STEP_SCHEMA], vol.Length(min=2, max=20)
@@ -607,6 +615,6 @@ SERVICE_START_CIRCADIAN_MODE_SCHEMA = vol.Schema(
 
 SERVICE_STOP_CIRCADIAN_MODE_SCHEMA = vol.Schema(
     {
-        vol.Required(ATTR_ENTITY_ID): cv.entity_ids,
+        **TARGET_FIELDS,
     }
 )
