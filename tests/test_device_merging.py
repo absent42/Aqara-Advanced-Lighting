@@ -18,7 +18,7 @@ from custom_components.aqara_advanced_lighting.const import (
     DOMAIN,
 )
 
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 # Test constants matching a typical Aqara Zigbee device
 TEST_IEEE = "0x00158d0001abcdef"

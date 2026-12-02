@@ -21,13 +21,13 @@ from ..const import (
     MUSIC_SYNC_SENSITIVITY_LOW,
 )
 from ._helpers import (
+    _aqara_entity_filter,
     _get_context_and_record,
     _get_instance_components_for_entity,
-    _resolve_entity_ids,
+    _resolve_target_entity_ids,
     _validate_supported_entities,
 )
 
-from homeassistant.const import ATTR_ENTITY_ID
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -38,13 +38,12 @@ async def handle_set_music_sync(hass: HomeAssistant, call: ServiceCall) -> None:
     saves current state for later restoration. When disabling, restores
     the previously saved state.
     """
-    entity_ids: list[str] = call.data[ATTR_ENTITY_ID]
     enabled: bool = call.data[ATTR_ENABLED]
     sensitivity: str = call.data.get(ATTR_SENSITIVITY, MUSIC_SYNC_SENSITIVITY_LOW)
     effect: str = call.data.get(ATTR_AUDIO_EFFECT, MUSIC_SYNC_EFFECT_RANDOM)
 
-    # Resolve groups to individual entities
-    resolved_entity_ids = _resolve_entity_ids(hass, entity_ids)
+    # Resolve the target to individual lights
+    resolved_entity_ids = _resolve_target_entity_ids(hass, call.data, _aqara_entity_filter(hass, lambda model_id: model_id == MODEL_T1_STRIP))
 
     # Validate all entities are supported Aqara devices
     _validate_supported_entities(hass, resolved_entity_ids)

@@ -4,7 +4,6 @@ import asyncio
 import logging
 from typing import Any
 
-from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import ServiceValidationError
 
@@ -64,12 +63,13 @@ from ..presets import EFFECT_PRESETS
 from ..state_manager import StateManager
 
 from ._helpers import (
+    _aqara_entity_filter,
     _ensure_light_on,
     _get_context_and_record,
     _get_instance_components_for_entity,
     _get_zones_for_device,
     _normalize_color_to_rgb,
-    _resolve_entity_ids,
+    _resolve_target_entity_ids,
     _validate_supported_entities,
 )
 
@@ -105,11 +105,10 @@ def _resolve_preset_audio_entity(
 
 async def handle_set_dynamic_effect(hass: HomeAssistant, call: ServiceCall) -> None:
     """Handle set_dynamic_effect service call."""
-    entity_ids: list[str] = call.data[ATTR_ENTITY_ID]
     sync: bool = call.data.get(ATTR_SYNC, True)
 
-    # Resolve groups to individual entities
-    resolved_entity_ids = _resolve_entity_ids(hass, entity_ids)
+    # Resolve the target to individual lights
+    resolved_entity_ids = _resolve_target_entity_ids(hass, call.data, _aqara_entity_filter(hass))
 
     # Validate all entities are supported Aqara devices
     _validate_supported_entities(hass, resolved_entity_ids)
@@ -620,10 +619,9 @@ async def handle_set_dynamic_effect(hass: HomeAssistant, call: ServiceCall) -> N
 
 async def handle_stop_effect(hass: HomeAssistant, call: ServiceCall) -> None:
     """Handle stop_effect service call."""
-    entity_ids: list[str] = call.data[ATTR_ENTITY_ID]
 
-    # Resolve groups to individual entities
-    resolved_entity_ids = _resolve_entity_ids(hass, entity_ids)
+    # Resolve the target to individual lights
+    resolved_entity_ids = _resolve_target_entity_ids(hass, call.data, _aqara_entity_filter(hass))
 
     # Validate all entities are supported Aqara devices
     _validate_supported_entities(hass, resolved_entity_ids)

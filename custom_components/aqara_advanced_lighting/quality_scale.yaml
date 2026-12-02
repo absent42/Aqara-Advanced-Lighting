@@ -121,7 +121,7 @@ rules:
 
   test-coverage:
     status: done
-    comment: Automated tests implemented with comprehensive coverage - config flow tests (100%), integration setup/unload tests, segment utility tests (comprehensive), test infrastructure with pytest, pytest-homeassistant-custom-component, and coverage tooling configured
+    comment: Automated tests implemented with comprehensive coverage - config flow tests (100%), integration setup/unload tests, segment utility tests (comprehensive), test infrastructure with pytest, pytest-homeassistant, and coverage tooling configured
 
   # ============================================================================
   # GOLD TIER RULES

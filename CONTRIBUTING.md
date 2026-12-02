@@ -864,11 +864,12 @@ scripts/run-tests.sh tests/test_config_flow.py
 scripts/run-tests.sh -k device_registry
 ```
 
-The tests need `pytest-homeassistant-custom-component`. The script uses it when
-it is installed and otherwise builds the same fixtures from the Home Assistant
-core checkout that provides the installed `homeassistant` package, so it works
-in a core dev container where that package is absent. Note that installing the
-plugin pins its own core version, which will downgrade a 2026.x checkout.
+The tests use `pytest-homeassistant`, the test plugin Home Assistant core
+publishes from `packages/pytest-homeassistant`. A core dev container already has
+it installed. Elsewhere, install the release matching your Home Assistant version
+(`pip install -r requirements_test.txt`). Do not install
+`pytest-homeassistant-custom-component` alongside it; the script refuses to run
+when both are present.
 
 Run it inside whatever environment has Home Assistant installed:
 

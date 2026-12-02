@@ -1,4 +1,5 @@
-pytest>=7.4.0
-pytest-homeassistant-custom-component>=0.13.0
-pytest-asyncio>=0.21.0
+# Install the pytest-homeassistant release matching your Home Assistant version.
+# It pins pytest and pytest-asyncio. Do not install it alongside
+# pytest-homeassistant-custom-component, which supplies overlapping fixtures.
+pytest-homeassistant
 pytest-cov>=4.1.0

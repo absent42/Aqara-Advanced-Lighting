@@ -94,34 +94,6 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     minor_version=2,
                 )
 
-        if entry.minor_version < 3:
-            # v1.2 -> v1.3: One-time cleanup for device registry merging.
-            # Previous versions created standalone devices that conflict
-            # with MQTT/ZHA devices (duplicate MQTT identifiers). Remove
-            # ALL devices owned by this config entry so the backend can
-            # re-create them with proper identifier-based merging.
-            device_registry = dr.async_get(hass)
-            devices = dr.async_entries_for_config_entry(
-                device_registry, entry.entry_id
-            )
-            if devices:
-                _LOGGER.info(
-                    "v1.3 migration: removing %d devices for clean "
-                    "re-merge with MQTT/ZHA devices",
-                    len(devices),
-                )
-                for device in devices:
-                    _LOGGER.debug(
-                        "v1.3 migration: removing device %s (%s)",
-                        device.name,
-                        device.id,
-                    )
-                    device_registry.async_remove_device(device.id)
-            hass.config_entries.async_update_entry(
-                entry,
-                minor_version=3,
-            )
-
         return True
 
     return True
@@ -341,8 +313,7 @@ async def async_setup_entry(
     # deletes all of them on every setup. That loses area assignments and
     # user-set names, regenerates device IDs, and detaches the device from
     # the pre-migration composite that keeps existing device automations
-    # resolving to us. The one-time minor_version < 3 cleanup in
-    # async_migrate_entry handles legacy standalone devices instead.
+    # resolving to us.
 
     _LOGGER.info(
         "Setting up Aqara Advanced Lighting (backend: %s%s)",

@@ -4,9 +4,20 @@ All notable changes to the Aqara Advanced Lighting integration will be documente
 
 ## [1.3.7] - Unreleased
 
+### Added
+
+  - Every action now accepts devices, areas, floors and labels as targets, not only light entities. Lights named directly are checked as before. Lights reached through a device, area, floor or label are limited to the ones the action supports, so targeting a room with other brands' lights in it works: segment actions use only lights with segment control, and music sync only T1 Strips. On Home Assistant 2026.11 and later, targets can also exclude entities, devices or areas.
+
 ### Fixed
 
+  - The preset favorites card showed no loading or activating indicator. It used a spinner element Home Assistant removed in 2025.4; it now uses the current one.
+  - On Home Assistant 2026.11 and later, the three switches in the preset favorites card editor (show names, highlight user presets, brightness override) lost their labels. Home Assistant removed the element that drew them.
+  - On Home Assistant 2026.11 and later, the panel covered theme backgrounds with a plain background colour. It now shows the theme's panel background.
   - On ZHA, saving segment zones in Device Config always failed with "Failed to save zones", and saved zones could not be loaded or deleted. The segment zones API only accepted the Zigbee2MQTT address format (`0x54ef441000a8e295`) and rejected the colon-separated format ZHA uses (`54:ef:44:10:00:a8:e2:95`), which is what the panel sends for ZHA devices. Both formats are now accepted. Zigbee2MQTT devices were not affected.
+
+### Removed
+
+  - Upgrading directly from v1.2 or earlier is no longer supported. The one-time cleanup that removed devices left behind by those versions, so they could be re-created and linked to their Zigbee2MQTT or ZHA device, has been retired. Anyone still on v1.2 should upgrade to v1.3.6 first, then to this release.
 
 ## [1.3.6] - 2026/10/05
 

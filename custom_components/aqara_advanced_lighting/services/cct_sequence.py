@@ -3,7 +3,6 @@
 import asyncio
 import logging
 
-from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
@@ -45,17 +44,16 @@ from ._helpers import (
     _get_instance_components_for_entity,
     _is_aqara_entity,
     _is_valid_light_entity,
-    _resolve_entity_ids,
+    _resolve_target_entity_ids,
 )
 
 _LOGGER = logging.getLogger(__name__)
 
 async def handle_start_cct_sequence(hass: HomeAssistant, call: ServiceCall) -> None:
     """Handle start_cct_sequence service call."""
-    entity_ids: list[str] = call.data[ATTR_ENTITY_ID]
 
-    # Resolve groups to individual entities
-    resolved_entity_ids = _resolve_entity_ids(hass, entity_ids)
+    # Resolve the target to individual lights
+    resolved_entity_ids = _resolve_target_entity_ids(hass, call.data)
 
     # Separate Aqara and generic light entities
     aqara_entity_ids = []
@@ -494,11 +492,10 @@ async def handle_start_cct_sequence(hass: HomeAssistant, call: ServiceCall) -> N
 
 async def handle_stop_cct_sequence(hass: HomeAssistant, call: ServiceCall) -> None:
     """Handle stop_cct_sequence service call."""
-    entity_ids: list[str] = call.data[ATTR_ENTITY_ID]
     restore_state: bool = call.data.get(ATTR_RESTORE_STATE, True)
 
-    # Resolve groups to individual entities
-    resolved_entity_ids = _resolve_entity_ids(hass, entity_ids)
+    # Resolve the target to individual lights
+    resolved_entity_ids = _resolve_target_entity_ids(hass, call.data)
 
     # Stop sequence for each entity - search all managers for running sequences
     for entity_id in resolved_entity_ids:
@@ -555,10 +552,9 @@ async def handle_stop_cct_sequence(hass: HomeAssistant, call: ServiceCall) -> No
 
 async def handle_pause_cct_sequence(hass: HomeAssistant, call: ServiceCall) -> None:
     """Handle pause_cct_sequence service call."""
-    entity_ids: list[str] = call.data[ATTR_ENTITY_ID]
 
-    # Resolve groups to individual entities
-    resolved_entity_ids = _resolve_entity_ids(hass, entity_ids)
+    # Resolve the target to individual lights
+    resolved_entity_ids = _resolve_target_entity_ids(hass, call.data)
 
     # Pause sequence for each entity - search all managers
     for entity_id in resolved_entity_ids:
@@ -575,10 +571,9 @@ async def handle_pause_cct_sequence(hass: HomeAssistant, call: ServiceCall) -> N
 
 async def handle_resume_cct_sequence(hass: HomeAssistant, call: ServiceCall) -> None:
     """Handle resume_cct_sequence service call."""
-    entity_ids: list[str] = call.data[ATTR_ENTITY_ID]
 
-    # Resolve groups to individual entities
-    resolved_entity_ids = _resolve_entity_ids(hass, entity_ids)
+    # Resolve the target to individual lights
+    resolved_entity_ids = _resolve_target_entity_ids(hass, call.data)
 
     # Resume sequence for each entity - search all managers
     for entity_id in resolved_entity_ids:

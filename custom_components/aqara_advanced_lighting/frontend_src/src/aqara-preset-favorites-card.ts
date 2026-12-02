@@ -449,7 +449,7 @@ export class AqaraPresetFavoritesCard extends LitElement {
       return html`
         <ha-card .header=${title}>
           <div class="card-content loading">
-            <ha-circular-progress indeterminate></ha-circular-progress>
+            <ha-spinner></ha-spinner>
           </div>
         </ha-card>
       `;
@@ -561,7 +561,7 @@ export class AqaraPresetFavoritesCard extends LitElement {
                 ${renderPresetIcon(ref, preset, isUser)}
               </div>
               ${showNames ? html`<div class="preset-name">${preset.name}</div>` : nothing}
-              ${isActivating ? html`<div class="activating-overlay"><ha-circular-progress indeterminate size="small"></ha-circular-progress></div>` : nothing}
+              ${isActivating ? html`<div class="activating-overlay"><ha-spinner size="small"></ha-spinner></div>` : nothing}
             </div>
           `;
         })}
@@ -590,7 +590,7 @@ export class AqaraPresetFavoritesCard extends LitElement {
               <div class="preset-list-icon">${renderPresetIcon(ref, preset, isUser)}</div>
               ${showNames ? html`<div class="preset-list-name">${preset.name}</div>` : nothing}
               ${isActive ? html`<ha-icon class="preset-list-active-indicator" icon="mdi:circle-medium"></ha-icon>` : nothing}
-              ${isActivating ? html`<ha-circular-progress indeterminate size="small"></ha-circular-progress>` : nothing}
+              ${isActivating ? html`<ha-spinner size="small"></ha-spinner>` : nothing}
             </div>
           `;
         })}
@@ -627,7 +627,7 @@ export class AqaraPresetFavoritesCard extends LitElement {
       >
         <div class="preset-hero-icon">${renderPresetIcon(ref, preset, isUser)}</div>
         ${showNames ? html`<div class="preset-hero-name">${preset.name}</div>` : nothing}
-        ${isActivating ? html`<div class="activating-overlay"><ha-circular-progress indeterminate size="small"></ha-circular-progress></div>` : nothing}
+        ${isActivating ? html`<div class="activating-overlay"><ha-spinner size="small"></ha-spinner></div>` : nothing}
       </div>
     `;
   }

@@ -23,7 +23,7 @@ from custom_components.aqara_advanced_lighting.models import (
     AqaraLightingRuntimeData,
 )
 
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 
 @pytest.fixture
@@ -41,7 +41,7 @@ def mock_config_entry() -> MockConfigEntry:
 
 @pytest.fixture
 def mock_config_entry_v1_2() -> MockConfigEntry:
-    """Create a mock config entry at v1.2 (triggers v1.3 device migration)."""
+    """Create a mock config entry at v1.2."""
     return MockConfigEntry(
         domain=DOMAIN,
         title="Aqara Lighting (zigbee2mqtt)",
@@ -220,8 +220,8 @@ async def test_setup_does_not_prune_devices_we_own(
     """Setup must leave devices our config entry owns alone.
 
     Setup used to prune every device whose sole config entry was ours, as a
-    standing backstop for the one-time v1.2 -> v1.3 cleanup (covered by
-    test_v1_3_migration_removes_all_devices). From HA 2026.8 a device belongs
+    standing backstop for the one-time v1.2 -> v1.3 cleanup, since retired.
+    From HA 2026.8 a device belongs
     to exactly one config entry, so that check matches all of our devices and
     deletes them on every setup -- losing area and name customisation,
     regenerating device IDs, and detaching each device from the pre-migration
@@ -272,7 +272,7 @@ async def test_setup_does_not_prune_devices_we_own(
     )
 
 
-async def test_v1_3_migration_removes_all_devices(
+async def test_v1_2_entry_devices_kept_on_setup(
     hass: HomeAssistant,
     mock_config_entry_v1_2: MockConfigEntry,
     mock_mqtt_client: MagicMock,
@@ -281,54 +281,25 @@ async def test_v1_3_migration_removes_all_devices(
     mock_segment_sequence_manager: MagicMock,
     mock_mqtt_wait: AsyncMock,
 ) -> None:
-    """Test that v1.3 migration removes ALL devices for clean re-merge.
+    """A v1.2 entry sets up without its devices being removed.
 
-    Previous versions created devices that conflict with MQTT devices
-    (duplicate identifiers). The v1.3 migration removes everything so
-    the backend can re-create proper merges with MQTT/ZHA devices.
+    The one-time v1.2 -> v1.3 device cleanup was retired; upgrades from
+    v1.2 or earlier are no longer supported.
     """
     mock_config_entry_v1_2.add_to_hass(hass)
 
     device_reg = dr.async_get(hass)
-
-    # Create an old standalone device (only our identifier)
     standalone = device_reg.async_get_or_create(
         config_entry_id=mock_config_entry_v1_2.entry_id,
         identifiers={(DOMAIN, "0x00158d0001aaaaaa")},
         name="standalone_light",
     )
 
-    # Create a "fake merged" device (our identifier + mqtt identifier,
-    # but still a separate device from the real MQTT device)
-    fake_merged = device_reg.async_get_or_create(
-        config_entry_id=mock_config_entry_v1_2.entry_id,
-        identifiers={
-            (DOMAIN, "0x00158d0001bbbbbb"),
-            ("mqtt", "zigbee2mqtt_0x00158d0001bbbbbb"),
-        },
-        name="fake_merged_light",
-    )
-
-    # Create an old device with stale MAC connection
-    mac_device = device_reg.async_get_or_create(
-        config_entry_id=mock_config_entry_v1_2.entry_id,
-        identifiers={(DOMAIN, "0x00158d0001cccccc")},
-        connections={(dr.CONNECTION_NETWORK_MAC, "00:15:8d:00:01:cc:cc:cc")},
-        name="mac_light",
-    )
-
-    assert device_reg.async_get(standalone.id) is not None
-    assert device_reg.async_get(fake_merged.id) is not None
-    assert device_reg.async_get(mac_device.id) is not None
-
-    # Setup triggers v1.3 migration (entry is at v1.2)
     assert await hass.config_entries.async_setup(mock_config_entry_v1_2.entry_id)
     await hass.async_block_till_done()
 
-    # ALL devices should have been removed by v1.3 migration
-    assert device_reg.async_get(standalone.id) is None
-    assert device_reg.async_get(fake_merged.id) is None
-    assert device_reg.async_get(mac_device.id) is None
+    assert mock_config_entry_v1_2.state is ConfigEntryState.LOADED
+    assert device_reg.async_get(standalone.id) is not None
 
 
 # === ZHA Repair Issue Tests ===

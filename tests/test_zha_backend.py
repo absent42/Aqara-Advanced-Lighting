@@ -28,7 +28,7 @@ from custom_components.aqara_advanced_lighting.zha_backend import (
     ZHABackend,
 )
 
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 # A supported Aqara model (MODEL_T2_BULB_E27)
 MODEL_T2 = "lumi.light.agl003"
@@ -95,6 +95,8 @@ def _make_zha_device(ieee_str: str, model: str = MODEL_T2) -> MagicMock:
     device.model = model
     device.manufacturer = "Aqara"
     device.name = f"device_{ieee_str[-4:]}"
+    # The device registry rejects non-string field values
+    device.firmware_version = "0x00001234"
     # Underlying zigpy device (for raw model resolution)
     device.device = MagicMock()
     device.device.model = model
