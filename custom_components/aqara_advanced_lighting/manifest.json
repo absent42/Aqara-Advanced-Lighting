@@ -2,6 +2,7 @@
   "domain": "aqara_advanced_lighting",
   "name": "Aqara Advanced Lighting",
   "after_dependencies": ["lovelace", "mqtt", "zha"],
+  "categories": ["lighting"],
   "codeowners": ["@absent42"],
   "config_flow": true,
   "dependencies": ["http"],
