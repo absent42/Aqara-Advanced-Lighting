@@ -42,6 +42,21 @@ export interface HomeAssistant {
   connected?: boolean;
   entities?: Record<string, { entity_id: string; device_id?: string; platform?: string }>;
   devices?: Record<string, { id: string; name?: string; name_by_user?: string | null }>;
+  areas?: Record<string, { area_id: string; name: string; icon?: string | null }>;
+  floors?: Record<string, { floor_id: string; name: string; icon?: string | null }>;
+}
+
+export interface TargetFields {
+  entity_id?: string[];
+  device_id?: string[];
+  area_id?: string[];
+  floor_id?: string[];
+  label_id?: string[];
+}
+
+/** HA target picker value: what the panel, favorites and card store. */
+export interface LightTarget extends TargetFields {
+  exclude?: TargetFields;
 }
 
 export interface HassEntity {
@@ -218,6 +233,7 @@ export interface Favorite {
   id: string;
   name: string;
   entities: string[];
+  target: LightTarget;
 }
 
 // RGB color for user presets (backward compatibility)
@@ -411,6 +427,7 @@ export interface UserPreferences {
   sort_preferences: PresetSortPreferences;
   collapsed_sections: Record<string, boolean>;
   include_all_lights?: boolean;
+  selected_target?: LightTarget;
   favorite_presets: FavoritePresetRef[];
   static_scene_mode?: boolean;
   distribution_mode_override?: string;

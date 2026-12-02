@@ -2,7 +2,8 @@
 
 import logging
 import uuid
-from typing import TypedDict
+from copy import deepcopy
+from typing import Any, NotRequired, TypedDict
 
 from homeassistant.core import HomeAssistant
 
@@ -20,6 +21,15 @@ class Favorite(TypedDict):
     id: str
     name: str
     entities: list[str]
+    target: NotRequired[dict[str, Any]]
+
+
+def _with_target(favorite: Favorite) -> Favorite:
+    """Return a copy of the favorite with a target, deriving one from legacy entities."""
+    entities = favorite.get("entities", [])
+    target = favorite.get("target") or {"entity_id": entities}
+    return {**favorite, "entities": list(entities), "target": deepcopy(target)}
+
 
 class FavoritesStore(BaseStore[dict[str, list[Favorite]]]):
     """Manages per-user favorite entities storage."""
@@ -37,7 +47,7 @@ class FavoritesStore(BaseStore[dict[str, list[Favorite]]]):
         Returns:
             List of favorite groups for the user
         """
-        return self._data.get(user_id, [])
+        return [_with_target(f) for f in self._data.get(user_id, [])]
 
     async def set_favorites(self, user_id: str, favorites: list[Favorite]) -> None:
         """Set all favorites for a user.
@@ -54,6 +64,7 @@ class FavoritesStore(BaseStore[dict[str, list[Favorite]]]):
         user_id: str,
         entities: list[str],
         name: str | None = None,
+        target: dict[str, Any] | None = None,
     ) -> Favorite:
         """Add a new favorite for a user.
 
@@ -61,6 +72,7 @@ class FavoritesStore(BaseStore[dict[str, list[Favorite]]]):
             user_id: The Home Assistant user ID
             entities: List of entity IDs to save as favorite
             name: Optional custom name for the favorite
+            target: Target to store; defaults to the entities as entity_id
 
         Returns:
             The created favorite
@@ -68,30 +80,34 @@ class FavoritesStore(BaseStore[dict[str, list[Favorite]]]):
         if user_id not in self._data:
             self._data[user_id] = []
 
-        # Generate default name from entity IDs if not provided
+        # Default name from resolved entities, else the target's direct entities
         if name is None:
-            if len(entities) == 1:
+            named = entities or list((target or {}).get("entity_id", []))
+            if len(named) == 1:
                 # Use friendly name for single entity
-                state = self.hass.states.get(entities[0])
+                state = self.hass.states.get(named[0])
                 if state:
-                    name = state.attributes.get("friendly_name", entities[0])
+                    name = state.attributes.get("friendly_name", named[0])
                 else:
-                    name = entities[0].split(".")[-1].replace("_", " ").title()
+                    name = named[0].split(".")[-1].replace("_", " ").title()
             else:
                 # Use count for groups
-                name = f"{len(entities)} lights"
+                name = f"{len(named)} lights"
 
         favorite: Favorite = {
             "id": str(uuid.uuid4()),
             "name": name,
-            "entities": entities,
+            "entities": list(entities),
+            "target": (
+                deepcopy(target) if target is not None else {"entity_id": list(entities)}
+            ),
         }
 
         self._data[user_id].append(favorite)
         await self.async_save()
 
         _LOGGER.debug("Added favorite '%s' for user %s", name, user_id)
-        return favorite
+        return _with_target(favorite)
 
     async def update_favorite(
         self,
@@ -99,6 +115,7 @@ class FavoritesStore(BaseStore[dict[str, list[Favorite]]]):
         favorite_id: str,
         name: str | None = None,
         entities: list[str] | None = None,
+        target: dict[str, Any] | None = None,
     ) -> Favorite | None:
         """Update an existing favorite.
 
@@ -107,6 +124,7 @@ class FavoritesStore(BaseStore[dict[str, list[Favorite]]]):
             favorite_id: The favorite ID to update
             name: New name (optional)
             entities: New entity list (optional)
+            target: New target (optional); replaces entities with the given list
 
         Returns:
             The updated favorite, or None if not found
@@ -116,11 +134,15 @@ class FavoritesStore(BaseStore[dict[str, list[Favorite]]]):
             if favorite["id"] == favorite_id:
                 if name is not None:
                     favorite["name"] = name
-                if entities is not None:
-                    favorite["entities"] = entities
+                if target is not None:
+                    favorite["target"] = deepcopy(target)
+                    favorite["entities"] = list(entities) if entities is not None else []
+                elif entities is not None:
+                    favorite["entities"] = list(entities)
+                    favorite["target"] = {"entity_id": list(entities)}
                 await self.async_save()
                 _LOGGER.debug("Updated favorite %s for user %s", favorite_id, user_id)
-                return favorite
+                return _with_target(favorite)
         return None
 
     async def remove_favorite(self, user_id: str, favorite_id: str) -> bool:

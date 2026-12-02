@@ -11,11 +11,25 @@ import { LitElement, html, css, type PropertyValues, type TemplateResult } from 
 import { customElement, property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 
-import type { HomeAssistant } from './types';
-import { type AqaraFavoritesCardConfig, type CardLayout, setCardLayout } from './card-config';
+import type { HomeAssistant, LightTarget } from './types';
+import {
+  type AqaraFavoritesCardConfig,
+  type CardLayout,
+  normalizeCardConfig,
+  setCardLayout,
+  withCardTarget,
+} from './card-config';
+import { hasAnyTarget, normalizeTarget } from './light-target';
 import { PANEL_TRANSLATIONS } from './panel-translations';
 import { renderInput } from './editor-constants';
-import { getPresets, getUserPresets, getUserPreferences, getSupportedEntities } from './data-client/aqara-api';
+import {
+  getPresets,
+  getUserPresets,
+  getUserPreferences,
+  getSupportedEntities,
+  resolveTarget,
+  TargetResolveError,
+} from './data-client/aqara-api';
 import { resolveFavorites, type ResolvedFavorite } from './preset-runtime/preset-resolver';
 import { renderPresetIcon } from './preset-runtime/preset-icon';
 
@@ -28,7 +42,19 @@ export class AqaraPresetFavoritesCardEditor extends LitElement {
   @state() private _curationDrag: { fromIdx: number; toIdx: number } | null = null;
 
   private _loadToken = 0;
+  // Target key of the current or last settled load; unset means retry.
+  private _targetKey?: string;
   private _t = PANEL_TRANSLATIONS.card;
+  // Last config and its target, so the selector gets a stable value.
+  private _targetCache?: { config: AqaraFavoritesCardConfig; target: LightTarget };
+
+  private _currentTarget(): LightTarget {
+    if (!this._config) return {};
+    if (this._targetCache?.config !== this._config) {
+      this._targetCache = { config: this._config, target: normalizeCardConfig(this._config).target ?? {} };
+    }
+    return this._targetCache.target;
+  }
 
   public setConfig(config: AqaraFavoritesCardConfig): void {
     this._config = { ...config };
@@ -40,9 +66,9 @@ export class AqaraPresetFavoritesCardEditor extends LitElement {
       this._loaded = true;
       this._loadFavorites();
     } else if (this._loaded && changed.has('_config')) {
-      // Configured entities may have changed - re-resolve compatibility so
-      // the curation list reflects only presets compatible with the new set.
-      this._loadFavorites();
+      // Reload only when the target changed.
+      const key = JSON.stringify(this._currentTarget());
+      if (key !== this._targetKey) this._loadFavorites();
     }
   }
 
@@ -50,6 +76,7 @@ export class AqaraPresetFavoritesCardEditor extends LitElement {
     super.disconnectedCallback();
     // Bump the token so any in-flight load resolution is ignored.
     this._loadToken++;
+    this._targetKey = undefined;
     // Clean up any stray pointer listeners (defensive).
     window.removeEventListener('pointermove', this._onCurationDragMove);
     window.removeEventListener('pointerup', this._onCurationDragEnd);
@@ -60,6 +87,8 @@ export class AqaraPresetFavoritesCardEditor extends LitElement {
   private async _loadFavorites(): Promise<void> {
     if (!this.hass) return;
     const token = ++this._loadToken;
+    const target = this._currentTarget();
+    this._targetKey = JSON.stringify(target);
     try {
       // The editor is opened on-demand and freshness matters: a user might
       // mutate favorites in the panel and immediately open this editor. Bypass
@@ -73,10 +102,21 @@ export class AqaraPresetFavoritesCardEditor extends LitElement {
       ]);
       if (token !== this._loadToken) return;
 
-      // Resolve the configured entity IDs (supports both the legacy single
-      // `entity` and the new `entities` array) to their device types.
-      const entityIds: string[] =
-        this._config?.entities ?? (this._config?.entity ? [this._config.entity] : []);
+      // No target or a failed resolve: skip compatibility so all favorites show.
+      let skip = !hasAnyTarget(target);
+      let entityIds: string[] = [];
+      if (!skip) {
+        try {
+          entityIds = (await resolveTarget(this.hass, target)).entity_ids;
+        } catch (err) {
+          if (token !== this._loadToken) return;
+          skip = true;
+          // TargetResolveError is settled; other errors retry on the next edit.
+          if (!(err instanceof TargetResolveError)) this._targetKey = undefined;
+          console.warn('AqaraFavoritesCardEditor: target resolve failed', err);
+        }
+        if (token !== this._loadToken) return;
+      }
 
       const entityMap = new Map<string, string>();
       for (const e of supportedEntities.entities || []) {
@@ -88,9 +128,6 @@ export class AqaraPresetFavoritesCardEditor extends LitElement {
           .filter((d): d is string => !!d),
       ));
 
-      // When no entities are configured yet, fall back to skipCompatibility so
-      // the user can pick from all favorites before choosing entities.
-      const skip = entityIds.length === 0;
       this._allFavorites = resolveFavorites(
         prefs.favorite_presets || [],
         presets,
@@ -99,6 +136,8 @@ export class AqaraPresetFavoritesCardEditor extends LitElement {
         skip ? { skipCompatibility: true } : {},
       );
     } catch (err) {
+      if (token !== this._loadToken) return;
+      this._targetKey = undefined;
       console.error('AqaraFavoritesCardEditor: failed to load favorites', err);
     }
   }
@@ -110,16 +149,11 @@ export class AqaraPresetFavoritesCardEditor extends LitElement {
       <div class="editor">
         <ha-selector
           .hass=${this.hass}
-          .label=${this._t.editor.entities_label}
-          .selector=${{ entity: { domain: 'light', multiple: true } }}
-          .value=${this._config.entities || (this._config.entity ? [this._config.entity] : [])}
+          .label=${this._t.editor.target_label}
+          .selector=${{ target: { entity: { domain: 'light' } } }}
+          .value=${this._currentTarget()}
           .required=${true}
-          @value-changed=${(e: CustomEvent) => {
-            const val = e.detail.value as string[];
-            // Store as entities array, clear legacy single entity
-            this._updateConfig('entities', val?.length ? val : undefined);
-            if (this._config!.entity) this._updateConfig('entity', undefined);
-          }}
+          @value-changed=${(e: CustomEvent) => this._setTarget(normalizeTarget(e.detail.value))}
         ></ha-selector>
         ${renderInput({
           label: this._t.editor.title_label,
@@ -335,6 +369,12 @@ export class AqaraPresetFavoritesCardEditor extends LitElement {
     const newPresetIds = visual.filter(f => checked.has(f.ref.id)).map(f => f.ref.id);
     this._updateConfig('preset_ids', newPresetIds.length > 0 ? newPresetIds : undefined);
   };
+
+  private _setTarget(target: LightTarget): void {
+    if (!this._config) return;
+    this._config = withCardTarget(this._config, target);
+    this.dispatchEvent(new CustomEvent('config-changed', { detail: { config: this._config } }));
+  }
 
   private _updateConfig(key: string, value: unknown): void {
     if (!this._config) return;

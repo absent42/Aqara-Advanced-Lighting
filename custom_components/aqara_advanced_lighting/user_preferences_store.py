@@ -51,6 +51,7 @@ class UserPreferences(TypedDict):
     effect_audio_override_silence_behavior: str
     hidden_builtin_presets: list[dict[str, str]]
     selected_entities: list[str]
+    selected_target: dict[str, Any]
     active_favorite_id: str | None
 
 DEFAULT_PREFERENCES: UserPreferences = {
@@ -84,6 +85,7 @@ DEFAULT_PREFERENCES: UserPreferences = {
     "effect_audio_override_silence_behavior": "hold",
     "hidden_builtin_presets": [],
     "selected_entities": [],
+    "selected_target": {},
     "active_favorite_id": None,
 }
 
@@ -183,6 +185,7 @@ class UserPreferencesStore(BaseStore[dict[str, UserPreferences]]):
                 "effect_audio_override_silence_behavior": prefs.get("effect_audio_override_silence_behavior", "hold"),
                 "hidden_builtin_presets": prefs.get("hidden_builtin_presets", []),
                 "selected_entities": prefs.get("selected_entities", []),
+                "selected_target": prefs.get("selected_target", {}),
                 "active_favorite_id": prefs.get("active_favorite_id"),
             }
         return {**DEFAULT_PREFERENCES}
@@ -270,6 +273,7 @@ class UserPreferencesStore(BaseStore[dict[str, UserPreferences]]):
         effect_audio_override_silence_behavior: str | None | _Unset = _UNSET,
         hidden_builtin_presets: list[dict[str, str]] | None = None,
         selected_entities: list[str] | None = None,
+        selected_target: dict[str, Any] | None = None,
         active_favorite_id: str | None | _Unset = _UNSET,
     ) -> UserPreferences:
         """Partially update a user's preferences.
@@ -308,6 +312,7 @@ class UserPreferencesStore(BaseStore[dict[str, UserPreferences]]):
             effect_audio_override_silence_behavior: Effect silence behavior enum string, or _UNSET to leave unchanged.
             hidden_builtin_presets: Hidden builtin preset references, or None to leave unchanged.
             selected_entities: Selected entity IDs, or None to leave unchanged.
+            selected_target: Selected panel target, or None to leave unchanged.
             active_favorite_id: Active favorite ID, None to clear, or _UNSET to leave unchanged.
 
         Returns:
@@ -407,6 +412,9 @@ class UserPreferencesStore(BaseStore[dict[str, UserPreferences]]):
 
         if selected_entities is not None:
             self._data[user_id]["selected_entities"] = selected_entities
+
+        if selected_target is not None:
+            self._data[user_id]["selected_target"] = selected_target
 
         if not isinstance(active_favorite_id, _Unset):
             self._data[user_id]["active_favorite_id"] = active_favorite_id

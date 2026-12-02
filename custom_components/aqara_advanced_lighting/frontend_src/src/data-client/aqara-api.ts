@@ -14,11 +14,11 @@
  * pass it on the subsequent refresh so the cached entry and any in-flight
  * request are cleared, forcing a guaranteed-fresh fetch.
  *
- * Phase 1 scope: this client is consumed by the card and the panel's
- * favorites-related call sites only. Other panel call sites continue to
- * use direct hass.callApi / hass.fetchWithAuth.
+ * Scope: favorites data for the card, its editor and the panel, plus the
+ * uncached `resolveTarget` helper that expands a live target to entity IDs.
+ * Other panel call sites use hass.callApi / hass.fetchWithAuth directly.
  */
-import type { HomeAssistant } from '../types';
+import type { HomeAssistant, LightTarget } from '../types';
 import type { PresetsData, UserPresetsData, UserPreferences } from '../types';
 
 interface CacheEntry<T> {
@@ -220,4 +220,46 @@ export async function getRunningOperations(
 export function _resetCacheForTests(): void {
   cache.clear();
   inflight.clear();
+}
+
+export interface TargetResolutionResult {
+  entity_ids: string[];
+  missing: Record<string, string[]>;
+}
+
+export type TargetErrorCode = 'exclude_unsupported' | 'invalid_target';
+
+export class TargetResolveError extends Error {
+  readonly code: TargetErrorCode;
+  constructor(code: TargetErrorCode, message?: string) {
+    super(message || code);
+    this.name = 'TargetResolveError';
+    this.code = code;
+  }
+}
+
+/**
+ * Resolve a target to the lights it currently reaches. Uncached: the answer
+ * changes with the registries. A 400 with a known code becomes a
+ * TargetResolveError; other failures are rethrown.
+ */
+export async function resolveTarget(
+  hass: HomeAssistant,
+  target: LightTarget,
+): Promise<TargetResolutionResult> {
+  try {
+    return await hass.callApi<TargetResolutionResult>(
+      'POST',
+      'aqara_advanced_lighting/resolve_target',
+      { target } as unknown as Record<string, unknown>,
+    );
+  } catch (err) {
+    const body = (err as { body?: { error?: unknown; message?: unknown } } | null)?.body;
+    const code = body?.error;
+    if (code === 'exclude_unsupported' || code === 'invalid_target') {
+      const message = typeof body?.message === 'string' ? body.message : undefined;
+      throw new TargetResolveError(code, message);
+    }
+    throw err;
+  }
 }

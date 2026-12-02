@@ -7,11 +7,23 @@
  * truth lives in one place.
  */
 
+import type { LightTarget } from './types';
+import {
+  directEntityIds,
+  hasAnyTarget,
+  isEntityOnlyTarget,
+  normalizeTarget,
+  targetServiceFields,
+} from './light-target';
+
 export type CardLayout = 'grid' | 'compact-grid' | 'list' | 'hero' | 'carousel';
 
 export interface AqaraFavoritesCardConfig {
   type: string;
+  target?: LightTarget;
+  // Legacy, read when target selects nothing
   entity?: string;
+  // Legacy, read when target selects nothing; written for entity-only targets
   entities?: string[];
   title?: string;
 
@@ -41,12 +53,60 @@ export interface AqaraFavoritesCardConfig {
  * Phase 2 migration: legacy `compact: true` config (without explicit
  * `layout`) is treated as `layout: 'compact-grid'` so existing cards
  * keep working after the layout enum is introduced.
+ *
+ * Legacy `entity` and `entities` are mapped to `target` when `target` selects
+ * nothing, so the stub's `target: {}` does not hide entities added in YAML.
  */
 export function normalizeCardConfig(config: AqaraFavoritesCardConfig): AqaraFavoritesCardConfig {
-  if (config.compact === true && config.layout === undefined) {
-    return { ...config, layout: 'compact-grid' };
+  let result = config;
+  if (result.compact === true && result.layout === undefined) {
+    result = { ...result, layout: 'compact-grid' };
   }
-  return config;
+  if (!hasAnyTarget(result.target) && (result.entity || result.entities?.length)) {
+    const ids = result.entities?.length ? result.entities : [result.entity!];
+    result = { ...result, target: normalizeTarget(ids) };
+  }
+  return result;
+}
+
+/**
+ * Store a target on the config. Entity-only targets also keep `entities` so
+ * the card still loads after a downgrade to 1.3.x; target wins when both exist.
+ */
+export function withCardTarget(
+  config: AqaraFavoritesCardConfig,
+  target: LightTarget,
+): AqaraFavoritesCardConfig {
+  const normalized = normalizeTarget(target);
+  const next: AqaraFavoritesCardConfig = { ...config, target: normalized };
+  delete next.entity;
+  if (isEntityOnlyTarget(normalized)) {
+    next.entities = directEntityIds(normalized);
+  } else {
+    delete next.entities;
+  }
+  return next;
+}
+
+/** Normalize and validate a card config; throws when no target is set. */
+export function validateCardConfig(
+  config: AqaraFavoritesCardConfig,
+  errorMessage: string,
+): AqaraFavoritesCardConfig {
+  const normalized = normalizeCardConfig(config);
+  if (!hasAnyTarget(normalized.target)) throw new Error(errorMessage);
+  return normalized;
+}
+
+/** Service data for stopping a running preset on the card's target. */
+export function cardStopServiceData(
+  target: LightTarget,
+  operationType: string,
+): Record<string, unknown> {
+  const data: Record<string, unknown> = { ...targetServiceFields(target) };
+  // All stop services except segment_sequence support restore_state
+  if (operationType !== 'segment_sequence') data.restore_state = true;
+  return data;
 }
 
 /**

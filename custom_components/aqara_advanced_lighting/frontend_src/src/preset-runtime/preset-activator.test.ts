@@ -517,4 +517,159 @@ describe('activatePreset', () => {
     const payload = hass.callService.mock.calls[0][2];
     expect(payload.audio_entity).toBe('sensor.preset');
   });
+
+  it('sends target fields for an area target', async () => {
+    const hass = makeHass();
+    const ref: FavoritePresetRef = { type: 'effect', id: 'r' };
+    const preset = { id: 'r', name: 'R' } as DynamicEffectPreset;
+    await activatePreset(hass as any, { area_id: ['lounge'], exclude: { entity_id: ['light.x'] } }, ref, preset, false, {});
+    const payload = hass.callService.mock.calls[0][2];
+    expect(payload.area_id).toEqual(['lounge']);
+    expect(payload.exclude).toEqual({ entity_id: ['light.x'] });
+    expect(payload.entity_id).toBeUndefined();
+  });
+
+  it('returns early for an exclude-only target', async () => {
+    const hass = makeHass();
+    const ref: FavoritePresetRef = { type: 'effect', id: 'r' };
+    const preset = { id: 'r', name: 'R' } as DynamicEffectPreset;
+    await activatePreset(hass as any, { exclude: { entity_id: ['light.x'] } }, ref, preset, false, {});
+    expect(hass.callService).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {
+      name: 'built-in effect',
+      ref: { type: 'effect', id: 'r' },
+      isUser: false,
+      preset: { id: 'r', name: 'R' } as DynamicEffectPreset,
+    },
+    {
+      name: 'user effect',
+      ref: { type: 'effect', id: 'u1' },
+      isUser: true,
+      preset: {
+        id: 'u1',
+        name: 'My Effect',
+        effect: 'jitter',
+        effect_speed: 50,
+        effect_colors: [{ x: 0.1, y: 0.2 }],
+      } as UserEffectPreset,
+    },
+    {
+      name: 'built-in segment_pattern',
+      ref: { type: 'segment_pattern', id: 'p1' },
+      isUser: false,
+      preset: { id: 'p1', name: 'Pattern' } as SegmentPatternPreset,
+    },
+    {
+      name: 'user segment_pattern',
+      ref: { type: 'segment_pattern', id: 'up1' },
+      isUser: true,
+      preset: {
+        id: 'up1',
+        name: 'My Pattern',
+        segments: [{ segment: 1, color: { r: 255, g: 0, b: 0 } }],
+      } as UserSegmentPatternPreset,
+    },
+    {
+      name: 'built-in cct_sequence',
+      ref: { type: 'cct_sequence', id: 'morning' },
+      isUser: false,
+      preset: { id: 'morning', name: 'Morning' } as CCTSequencePreset,
+    },
+    {
+      name: 'user cct_sequence',
+      ref: { type: 'cct_sequence', id: 'uc1' },
+      isUser: true,
+      preset: {
+        id: 'uc1',
+        name: 'My CCT',
+        loop_mode: 'forever',
+        end_behavior: 'hold',
+        steps: [{ color_temp: 300, brightness: 80, transition: 5, hold: 10 }],
+      } as UserCCTSequencePreset,
+    },
+    {
+      name: 'user cct_sequence adaptive',
+      ref: { type: 'cct_sequence', id: 'uc2' },
+      isUser: true,
+      preset: {
+        id: 'uc2',
+        name: 'Adaptive',
+        mode: 'solar',
+        steps: [],
+        loop_mode: 'forever',
+        end_behavior: 'hold',
+      } as UserCCTSequencePreset,
+    },
+    {
+      name: 'built-in segment_sequence',
+      ref: { type: 'segment_sequence', id: 's1' },
+      isUser: false,
+      preset: { id: 's1', name: 'Seq' } as SegmentSequencePreset,
+    },
+    {
+      name: 'user segment_sequence',
+      ref: { type: 'segment_sequence', id: 'us1' },
+      isUser: true,
+      preset: {
+        id: 'us1',
+        name: 'My Seg',
+        loop_mode: 'forever',
+        end_behavior: 'hold',
+        steps: [
+          {
+            segments: '1-4',
+            colors: [[255, 0, 0]],
+            mode: 'shuffle',
+            duration: 5,
+            hold: 1,
+            activation_pattern: 'sequential',
+          },
+        ],
+      } as UserSegmentSequencePreset,
+    },
+    {
+      name: 'built-in dynamic_scene',
+      ref: { type: 'dynamic_scene', id: 'sunset' },
+      isUser: false,
+      preset: {
+        id: 'sunset',
+        name: 'Sunset',
+        transition_time: 5,
+        hold_time: 3,
+        distribution_mode: 'shuffle_rotate',
+        offset_delay: 0,
+        random_order: false,
+        loop_mode: 'forever',
+        end_behavior: 'hold',
+        colors: [{ x: 0.5, y: 0.5, brightness_pct: 100 }],
+      } as DynamicScenePreset,
+    },
+    {
+      name: 'user dynamic_scene',
+      ref: { type: 'dynamic_scene', id: 'ud1' },
+      isUser: true,
+      preset: {
+        id: 'ud1',
+        name: 'My Scene',
+        transition_time: 5,
+        hold_time: 2,
+        distribution_mode: 'shuffle_rotate',
+        offset_delay: 0,
+        random_order: false,
+        loop_mode: 'forever',
+        end_behavior: 'hold',
+        colors: [{ x: 0.2, y: 0.3, brightness_pct: 100 }],
+      } as UserDynamicScenePreset,
+    },
+  ] as const)('$name sends area_id and no entity_id', async ({ ref, isUser, preset }) => {
+    const hass = makeHass();
+    await activatePreset(hass as any, { area_id: ['a'] }, ref as FavoritePresetRef, preset, isUser, {});
+    expect(hass.callService).toHaveBeenCalledTimes(1);
+    const payload = hass.callService.mock.calls[0][2];
+    expect(payload.area_id).toEqual(['a']);
+    expect('entity_id' in payload).toBe(false);
+  });
 });

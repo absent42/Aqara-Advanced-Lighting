@@ -6,6 +6,8 @@ import {
   getSupportedEntities,
   getRunningOperations,
   _resetCacheForTests,
+  resolveTarget,
+  TargetResolveError,
 } from './aqara-api';
 
 const makeHass = () => ({
@@ -169,5 +171,55 @@ describe('aqara-api cache semantics', () => {
     const r2 = await getSupportedEntities(hass as any, { bypassCache: true });
     expect(r2.entities[0].entity_id).toBe('light.b');
     expect(hass.callApi).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('resolveTarget', () => {
+  it('posts the target uncached and returns the result', async () => {
+    const callApi = vi.fn().mockResolvedValue({ entity_ids: ['light.a'], missing: {} });
+    const hass = { callApi } as any;
+    await resolveTarget(hass, { area_id: ['x'] });
+    const result = await resolveTarget(hass, { area_id: ['x'] });
+    expect(result).toEqual({ entity_ids: ['light.a'], missing: {} });
+    expect(callApi).toHaveBeenCalledTimes(2);
+    expect(callApi).toHaveBeenCalledWith('POST', 'aqara_advanced_lighting/resolve_target', { target: { area_id: ['x'] } });
+  });
+
+  it('maps 400 error codes to TargetResolveError', async () => {
+    const hass = { callApi: vi.fn().mockRejectedValue({ status_code: 400, body: { error: 'exclude_unsupported' } }) } as any;
+    await expect(resolveTarget(hass, { area_id: ['x'] })).rejects.toBeInstanceOf(TargetResolveError);
+    await expect(resolveTarget(hass, { area_id: ['x'] })).rejects.toMatchObject({ code: 'exclude_unsupported' });
+  });
+
+  it('maps invalid_target and keeps the server message', async () => {
+    const hass = {
+      callApi: vi.fn().mockRejectedValue({
+        status_code: 400,
+        body: { error: 'invalid_target', message: 'Unknown area: x' },
+      }),
+    } as any;
+    const err = await resolveTarget(hass, { area_id: ['x'] }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(TargetResolveError);
+    expect(err).toMatchObject({ code: 'invalid_target', message: 'Unknown area: x' });
+  });
+
+  it('rethrows an unknown error code as-is', async () => {
+    const failure = { status_code: 400, body: { error: 'invalid_name' } };
+    const hass = { callApi: vi.fn().mockRejectedValue(failure) } as any;
+    const err = await resolveTarget(hass, { area_id: ['x'] }).catch((e: unknown) => e);
+    expect(err).toBe(failure);
+    expect(err).not.toBeInstanceOf(TargetResolveError);
+  });
+
+  it('rethrows a null rejection', async () => {
+    const hass = { callApi: vi.fn().mockRejectedValue(null) } as any;
+    const err = await resolveTarget(hass, { area_id: ['x'] }).then(() => 'resolved', (e: unknown) => e);
+    expect(err).toBeNull();
+  });
+
+  it('rethrows other failures', async () => {
+    const failure = new Error('network');
+    const hass = { callApi: vi.fn().mockRejectedValue(failure) } as any;
+    await expect(resolveTarget(hass, { area_id: ['x'] })).rejects.toBe(failure);
   });
 });
