@@ -28,14 +28,24 @@ from ..const import (
     PRESET_TYPE_SEGMENT_SEQUENCE,
     brightness_percent_to_device,
 )
+from .. import z2m_h1
 from ..light_capabilities import supports_segment_addressing
-from ..models import RGBColor, SegmentColor, SegmentSequence, SegmentSequenceStep
+from ..models import (
+    AqaraDevice,
+    RGBColor,
+    SegmentColor,
+    SegmentSequence,
+    SegmentSequenceStep,
+)
 from ..presets import SEGMENT_SEQUENCE_PRESETS
 from ..preset_store import get_preset_store
 from ._helpers import (
+    _check_pattern_can_be_shown,
     _ensure_light_on,
+    _get_actual_segment_count,
     _get_context_and_record,
     _get_instance_components_for_entity,
+    _is_z2m_h1,
     _normalize_color_to_rgb,
     _resolve_entity_ids,
     _validate_supported_entities,
@@ -44,6 +54,42 @@ from ._helpers import (
 from homeassistant.const import ATTR_ENTITY_ID
 
 _LOGGER = logging.getLogger(__name__)
+
+def _check_sequence_can_be_shown(
+    hass: HomeAssistant,
+    segment_manager: Any,
+    entity_id: str,
+    aqara_device: AqaraDevice,
+    sequence: SegmentSequence,
+) -> None:
+    """Refuse a sequence the H1 cannot show through Zigbee2MQTT.
+
+    The converter only takes whole-string scenes, so every step must be
+    sent at once (no pod-by-pod activation), the pods must not be cleared
+    to black first, and each step's pattern must map to a scene. Raises
+    ServiceValidationError before the sequence starts.
+    """
+    if sequence.clear_segments or any(
+        step.activation_pattern != ACTIVATION_ALL for step in sequence.steps
+    ):
+        # Clearing switches every pod off and a pod-by-pod activation sends
+        # one pod at a time: no scene shows either
+        raise z2m_h1.pattern_needs_zha(aqara_device.name)
+    pod_count = _get_actual_segment_count(hass, entity_id, aqara_device.model_id)
+    for step in sequence.steps:
+        if step.segment_colors:
+            segment_colors = step.segment_colors
+        else:
+            # The colours the sequence manager will send for this step
+            segment_colors = segment_manager._generate_segment_colors(
+                segment_manager._parse_segment_range(
+                    step.segments, pod_count, entity_id=entity_id
+                ),
+                step.colors,
+                step.mode,
+            )
+        _check_pattern_can_be_shown(aqara_device, segment_colors, pod_count)
+
 
 async def handle_start_segment_sequence(hass: HomeAssistant, call: ServiceCall) -> None:
     """Handle start_segment_sequence service call."""
@@ -305,6 +351,11 @@ async def handle_start_segment_sequence(hass: HomeAssistant, call: ServiceCall) 
                 translation_domain=DOMAIN,
                 translation_key="device_no_segment_support",
                 translation_placeholders={"entity_id": entity_id},
+            )
+
+        if _is_z2m_h1(aqara_device):
+            _check_sequence_can_be_shown(
+                hass, segment_manager, entity_id, aqara_device, sequence
             )
 
         # Add to instance group

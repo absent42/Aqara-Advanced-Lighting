@@ -16,8 +16,12 @@ from ..const import (
     EVENT_ATTR_SENSITIVITY,
     EVENT_MUSIC_SYNC_DISABLED,
     EVENT_MUSIC_SYNC_ENABLED,
-    MODEL_T1_STRIP,
+    H1_MODELS,
+    H1_MUSIC_SYNC_EFFECTS,
+    MUSIC_SYNC_MODELS,
     MUSIC_SYNC_EFFECT_RANDOM,
+    MUSIC_SYNC_EFFECT_STRETCH,
+    T1_STRIP_MUSIC_SYNC_EFFECTS,
     MUSIC_SYNC_SENSITIVITY_LOW,
 )
 from ._helpers import (
@@ -41,7 +45,7 @@ async def handle_set_music_sync(hass: HomeAssistant, call: ServiceCall) -> None:
     entity_ids: list[str] = call.data[ATTR_ENTITY_ID]
     enabled: bool = call.data[ATTR_ENABLED]
     sensitivity: str = call.data.get(ATTR_SENSITIVITY, MUSIC_SYNC_SENSITIVITY_LOW)
-    effect: str = call.data.get(ATTR_AUDIO_EFFECT, MUSIC_SYNC_EFFECT_RANDOM)
+    requested_effect: str | None = call.data.get(ATTR_AUDIO_EFFECT)
 
     # Resolve groups to individual entities
     resolved_entity_ids = _resolve_entity_ids(hass, entity_ids)
@@ -49,13 +53,12 @@ async def handle_set_music_sync(hass: HomeAssistant, call: ServiceCall) -> None:
     # Validate all entities are supported Aqara devices
     _validate_supported_entities(hass, resolved_entity_ids)
 
+    # Validate every light and its effect before changing any of them
+    targets = []
     for entity_id in resolved_entity_ids:
-        # Get the correct instance components for this entity
         entity_backend, entity_state_manager, entry_id = (
             _get_instance_components_for_entity(hass, entity_id)
         )
-
-        # Validate this is a T1 Strip device
         aqara_device = entity_backend.get_device_for_entity(entity_id)
         if not aqara_device:
             _LOGGER.warning(
@@ -64,7 +67,7 @@ async def handle_set_music_sync(hass: HomeAssistant, call: ServiceCall) -> None:
             )
             continue
 
-        if aqara_device.model_id != MODEL_T1_STRIP:
+        if aqara_device.model_id not in MUSIC_SYNC_MODELS:
             raise ServiceValidationError(
                 translation_domain=DOMAIN,
                 translation_key="music_sync_t1_strip_only",
@@ -74,6 +77,28 @@ async def handle_set_music_sync(hass: HomeAssistant, call: ServiceCall) -> None:
                 },
             )
 
+        if aqara_device.model_id in H1_MODELS:
+            allowed, default = H1_MUSIC_SYNC_EFFECTS, MUSIC_SYNC_EFFECT_STRETCH
+        else:
+            allowed, default = T1_STRIP_MUSIC_SYNC_EFFECTS, MUSIC_SYNC_EFFECT_RANDOM
+        effect = requested_effect or default
+        if enabled and effect not in allowed:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="music_sync_effect_not_supported",
+                translation_placeholders={
+                    "effect": effect,
+                    "device": aqara_device.name,
+                    "effects": ", ".join(sorted(allowed)),
+                },
+            )
+        targets.append(
+            (entity_id, entity_backend, entity_state_manager, entry_id, aqara_device, effect)
+        )
+
+    for (
+        entity_id, entity_backend, entity_state_manager, entry_id, aqara_device, effect
+    ) in targets:
         instance_data = hass.data[DOMAIN]["entries"].get(entry_id, {})
 
         if enabled:

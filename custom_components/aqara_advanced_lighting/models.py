@@ -79,6 +79,7 @@ class AqaraLightModel(StrEnum):
     T1M_26_SEGMENT = "ACN032"
     T1_STRIP = "STRIP1"
     T2_BULB = "ACN003"
+    H1_OUTDOOR = "H1OUTDOOR"
 
 class EffectType(StrEnum):
     """Dynamic effect types across all Aqara light models."""
@@ -101,6 +102,24 @@ class EffectType(StrEnum):
 
     # T2 Bulb specific effects
     CANDLELIGHT = "candlelight"
+
+    # H1 Outdoor Lights effects (Aqara Lighting DynamicEffectId names;
+    # breathing and candlelight above are ids 1 and 2)
+    COLORFUL = "colorful"
+    GRADIENT = "gradient"
+    ALTERNATE_BREATHING = "alternate_breathing"
+    FORWARD_FLOW = "forward_flow"
+    REVERSE_FLOW = "reverse_flow"
+    JUMP = "jump"
+    CELEBRATION = "celebration"
+    BIDIRECTIONAL_CELEBRATION = "bidirectional_celebration"
+    CHASE = "chase"
+    REVERSE_CHASE = "reverse_chase"
+    STARRY = "starry"
+    BOUNCE = "bounce"
+    METEOR = "meteor"
+    REVERSE_METEOR = "reverse_meteor"
+    STACK = "stack"
 
 @dataclass(frozen=True, slots=True)
 class RGBColor:

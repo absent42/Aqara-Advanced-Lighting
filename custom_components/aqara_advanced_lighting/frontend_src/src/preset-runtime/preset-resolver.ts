@@ -24,7 +24,7 @@ import type {
   UserSegmentPatternPreset,
   UserSegmentSequencePreset,
 } from '../types';
-import { isPresetCompatible } from './preset-compatibility';
+import { H1_OUTDOOR_MODEL, isPresetCompatible } from './preset-compatibility';
 
 export interface ResolvedFavorite {
   ref: FavoritePresetRef;
@@ -49,7 +49,7 @@ export function resolveFavorites(
 
     switch (ref.type) {
       case 'effect': {
-        for (const key of ['t2_bulb', 't1m', 't1_strip'] as const) {
+        for (const key of ['t2_bulb', 't1m', 't1_strip', 'h1_outdoor'] as const) {
           const found = presets.dynamic_effects?.[key]?.find(p => p.id === ref.id);
           if (found) { preset = found; deviceType = key; break; }
         }
@@ -64,7 +64,11 @@ export function resolveFavorites(
         break;
       }
       case 'segment_pattern': {
-        preset = presets.segment_patterns?.find(p => p.id === ref.id) || null;
+        const builtinPattern = presets.segment_patterns?.find(p => p.id === ref.id);
+        preset = builtinPattern || null;
+        if (builtinPattern?.device_types?.length && builtinPattern.device_types.every(m => m === H1_OUTDOOR_MODEL)) {
+          deviceType = 'h1_outdoor';
+        }
         if (!preset) {
           const userPreset = userPresets.segment_pattern_presets?.find(p => p.id === ref.id);
           if (userPreset) {

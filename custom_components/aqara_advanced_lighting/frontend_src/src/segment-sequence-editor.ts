@@ -4,7 +4,7 @@ import { HomeAssistant, SegmentSequenceStep, XYColor, UserSegmentSequencePreset,
 import { xyToRgb, rgbToXy } from './color-utils';
 import { colorPickerStyles } from './styles/color-picker';
 import { ReorderableStepsMixin, reorderableStepStyles } from './reorderable-steps-mixin';
-import { DEVICE_LABELS, DEFAULT_PALETTE, DEFAULT_GRADIENT_COLORS, DEFAULT_BLOCK_COLORS, editorFormStyles, localize, loopModeOptions, endBehaviorOptions } from './editor-constants';
+import { DEVICE_LABELS, DEFAULT_PALETTE, H1_DEFAULT_SEGMENT_COUNT, h1DeviceLabel, DEFAULT_GRADIENT_COLORS, DEFAULT_BLOCK_COLORS, editorFormStyles, localize, loopModeOptions, endBehaviorOptions } from './editor-constants';
 import { adoptThumbnail, discardUnsaved } from './thumbnail-lifecycle';
 
 interface EditableStep extends SegmentSequenceStep {
@@ -35,6 +35,7 @@ export class SegmentSequenceEditor extends ReorderableStepsMixin(LitElement) {
   @property({ type: Boolean }) public isCompatible = true;
   @property({ type: Boolean }) public previewActive = false;
   @property({ type: Number }) public stripSegmentCount = 10; // Default 2 meters (out-of-box T1 Strip length)
+  @property({ type: Number }) public h1SegmentCount = H1_DEFAULT_SEGMENT_COUNT; // Pod count of the selected H1 Outdoor Lights
   @property({ type: Object }) public deviceContext?: DeviceContext;
   @property({ type: Array }) public colorHistory: XYColor[] = [];
   @property({ type: Object }) public draft?: SegmentSequenceEditorDraft;
@@ -282,6 +283,7 @@ export class SegmentSequenceEditor extends ReorderableStepsMixin(LitElement) {
    * T1: 20 segments (fixed)
    * T1M: 26 segments (fixed)
    * T1 Strip: Dynamic based on stripSegmentCount from parent (defaults to 10)
+   * H1 Outdoor Lights: Dynamic based on h1SegmentCount from parent (defaults to 35)
    */
   private _getCurrentSegmentCount(): number {
     switch (this._deviceType) {
@@ -291,6 +293,8 @@ export class SegmentSequenceEditor extends ReorderableStepsMixin(LitElement) {
         return 26;
       case 't1_strip':
         return this.stripSegmentCount; // Use value from parent (dynamic or default 10)
+      case 'h1_outdoor':
+        return this.h1SegmentCount; // Pod count from backend segment_count (default 35)
       default:
         return 26;
     }
@@ -950,7 +954,7 @@ export class SegmentSequenceEditor extends ReorderableStepsMixin(LitElement) {
   protected render() {
     const deviceOptions = Object.entries(DEVICE_LABELS).map(([value, label]) => ({
       value,
-      label,
+      label: value === 'h1_outdoor' ? h1DeviceLabel(this.h1SegmentCount) : label,
     }));
 
     return html`

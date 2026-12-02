@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findClampedLights } from './cct-range';
+import { cctMaxForLights, findClampedLights } from './cct-range';
 
 const light = (min?: number, max?: number) => ({
   attributes: { min_color_temp_kelvin: min, max_color_temp_kelvin: max },
@@ -59,5 +59,25 @@ describe('findClampedLights', () => {
     expect(findClampedLights(cyclic, ['light.a'], [2000])).toEqual([
       { entityId: 'light.t2_cct', min: 2700, max: 6500 },
     ]);
+  });
+});
+
+describe('cctMaxForLights', () => {
+  const states = {
+    'light.t2_cct': light(2700, 6500),
+    'light.narrow_cool': light(2200, 5000),
+    'light.no_range': light(),
+    'light.h1': light(2000, 9009),
+    'light.group': { attributes: { entity_id: ['light.t2_cct', 'light.h1'] } },
+  };
+
+  it('stays at 6500K for lights that do not go cooler', () => {
+    expect(cctMaxForLights(states, ['light.t2_cct', 'light.narrow_cool', 'light.no_range'])).toBe(6500);
+    expect(cctMaxForLights(states, [])).toBe(6500);
+  });
+
+  it('goes up to 9000K when a selected light reports a higher maximum', () => {
+    expect(cctMaxForLights(states, ['light.h1'])).toBe(9000);
+    expect(cctMaxForLights(states, ['light.group'])).toBe(9000);
   });
 });

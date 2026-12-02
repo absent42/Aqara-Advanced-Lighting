@@ -79,11 +79,15 @@ class DeviceBackend(Protocol):
     async def async_send_batch_effects(
         self,
         entity_effects: list[tuple[str, DynamicEffect]],
-    ) -> None:
+    ) -> dict[str, str] | None:
         """Send dynamic effects to multiple devices in parallel.
 
         Args:
             entity_effects: List of (entity_id, effect) tuples
+
+        Returns:
+            {entity_id: error message} for sends known to have failed, or
+            None when the backend cannot tell (MQTT publishes are fire and forget)
         """
         ...
 

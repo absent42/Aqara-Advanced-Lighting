@@ -138,7 +138,7 @@
       "message": "Audio-reactive effects are not supported on T2 devices ({device}). Only T1M and T1 Strip devices support audio-reactive effect modulation because T2 restarts the effect when speed is changed."
     },
     "segment_addressing_not_supported": {
-      "message": "Device {device} does not support segment addressing. Only T1M ceiling lights and T1 LED strips support this feature."
+      "message": "Device {device} does not support segment addressing. Only T1M ceiling lights, T1 LED strips and H1 Outdoor Lights support this feature."
     },
     "segment_colors_required": {
       "message": "Either a preset or segment_colors must be specified. Please select a preset or provide segment colors."
@@ -225,13 +225,31 @@
       "message": "Failed to start segment sequence for {entity_id}: {error}. Please check that the device is available and try again."
     },
     "music_sync_t1_strip_only": {
-      "message": "Music sync is only supported on T1 LED Strip devices. Device {device} (model: {model}) does not support this feature."
+      "message": "Music sync is only supported on T1 LED Strip and H1 Outdoor Lights devices. Device {device} (model: {model}) does not support this feature."
     },
     "solar_steps_required": {
       "message": "Solar mode requires at least 2 solar steps to be defined."
     },
     "invalid_solar_preset": {
       "message": "Preset `{preset}` is not a valid solar preset."
+    },
+    "audio_effect_h1_not_supported": {
+      "message": "Audio-reactive effects are not supported on H1 Outdoor Lights ({device}) because the light restarts the effect when its speed changes. Use set_music_sync for the light's built-in microphone instead."
+    },
+    "h1_command_failed": {
+      "message": "H1 Outdoor Lights {device}: {action} failed: {error}"
+    },
+    "effect_send_failed": {
+      "message": "The effect could not be sent to {entities}: {error}"
+    },
+    "music_sync_effect_not_supported": {
+      "message": "Music sync effect {effect} is not available on {device}. Use one of: {effects}."
+    },
+    "h1_too_many_colors": {
+      "message": "This coordinator can send H1 effects with up to {max} colours; {count} need APS fragmentation, which only Silicon Labs (EmberZNet) coordinators support."
+    },
+    "h1_z2m_pattern_needs_zha": {
+      "message": "H1 Outdoor Lights {device}: Zigbee2MQTT cannot send per-pod patterns. Through Zigbee2MQTT the light can show one colour, up to {repeat} colours repeated one per pod, or up to {stretch} equal blocks of colour over the whole string. Gradients, other per-pod patterns, pods switched off, single pods changed on their own and pod-by-pod sequence steps need the ZHA backend."
     }
   },
   "issues": {

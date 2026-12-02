@@ -73,11 +73,11 @@ data:
 **Parameters:**
 
 - `entity_id` (required): Light entity or group to control
-- `preset` (optional): Aqara app preset effect -- dropdown selector with 24 built-in presets. You can also type the name of a custom preset you created in the frontend panel (case-insensitive)
+- `preset` (optional): Aqara app preset effect -- dropdown selector with 24 built-in presets, plus 29 for the H1 Outdoor Lights (listed as "H1: ..."). You can also type the name of a custom preset you created in the frontend panel (case-insensitive)
 - `effect` (required if no preset): Effect type -- dropdown selector with all available effects
 - `speed` (required if no preset): Animation speed (1-100%)
 - `color_1` through `color_8`: RGB color pickers (color_1 required if no preset, others optional)
-- `segments` (optional): For T1 Strip only -- segments to apply effect to (e.g., "1-20", "odd", "even"). Supports [segment zone names](device-configuration.md#segment-zones)
+- `segments` (optional): For T1 Strip only (the H1 Outdoor Lights always run effects over the whole string) -- segments to apply effect to (e.g., "1-20", "odd", "even"). Supports [segment zone names](device-configuration.md#segment-zones)
 - `brightness` (optional): Brightness level (1-100%)
 - `turn_on` (optional): Turn light on before applying effect (default: false)
 
@@ -95,6 +95,8 @@ data:
 - `audio_brightness_min` (optional): Minimum brightness in modulation range (1-100%, default: 1)
 - `audio_brightness_max` (optional): Maximum brightness in modulation range (1-100%, default: 100)
 - `audio_brightness_curve` (optional): Response curve for brightness -- `linear` (default), `logarithmic`, or `exponential`
+
+**H1 Outdoor Lights effects:** `breathing`, `candlelight`, `colorful`, `gradient`, `alternate_breathing`, `forward_flow`, `reverse_flow`, `jump`, `celebration`, `bidirectional_celebration`, `chase`, `reverse_chase`, `starry`, `bounce`, `meteor`, `reverse_meteor`, `stack` (names from Aqara's Lighting data model). Audio-reactive parameters are not supported on the H1, because the light restarts the effect when its speed changes.
 
 **Note:** When using `preset`, manual `effect`, `speed`, and `color` parameters are ignored. Audio parameters can be combined with presets to add audio modulation to any saved effect. Custom presets created in the frontend panel can be used by typing their name exactly as you saved it (case doesn't matter). Audio-reactive effects are not available for T2 bulbs.
 
@@ -130,7 +132,7 @@ data:
 
 ## 3. Set segment pattern
 
-Set individual segment colors (T1, T1M, and T1 Strip only) -- choose from 12 Aqara app presets or create your own custom pattern.
+Set individual segment colors (T1, T1M, T1 Strip and H1 Outdoor Lights, where each segment is one light pod) -- choose from 12 Aqara app presets or create your own custom pattern.
 
 **Service:** `aqara_advanced_lighting.set_segment_pattern`
 
@@ -173,7 +175,7 @@ data:
 **Parameters:**
 
 - `entity_id` (required): Light entity with segment support
-- `preset` (optional): Aqara app segment pattern preset (Preset 1 through Preset 12) -- dropdown selector with 12 built-in presets. You can also type the name of a custom pattern preset you created in the frontend panel (case-insensitive)
+- `preset` (optional): Aqara app segment pattern preset (Preset 1 through Preset 12) -- dropdown selector with 12 built-in presets, plus 8 static scenes for the H1 Outdoor Lights (listed as "H1: ..."). You can also type the name of a custom pattern preset you created in the frontend panel (case-insensitive)
 - `segment_colors` (required if no preset): List of segment/color pairs
   - `segment`: Segment number, range, keyword, or zone name (e.g., 1, "5-10", "odd", "even", "left side")
   - `color`: RGB color dict with r, g, b values (0-255)
@@ -370,7 +372,7 @@ data:
 **Parameters:**
 
 - `entity_id` (required): Light entity or group to control. Works with any CCT-capable light, not just Aqara devices
-- `preset` (optional): Use a built-in preset ("goodnight", "wakeup", "mindful_breathing", "power_nap", "circadian", "solar_warm", "solar_productive") -- dropdown selector with 7 built-in presets. You can also type the name of a custom CCT sequence preset you created in the frontend panel (case-insensitive). When preset is selected, manual step/loop/end_behavior parameters are ignored
+- `preset` (optional): Use a built-in preset ("goodnight", "wakeup", "mindful_breathing", "power_nap", "circadian", "solar_warm", "solar_productive", and the Aqara app's plain white scenes "relax", "night", "warm", "focus") -- dropdown selector with 11 built-in presets. You can also type the name of a custom CCT sequence preset you created in the frontend panel (case-insensitive). When preset is selected, manual step/loop/end_behavior parameters are ignored
 - `turn_on` (optional): Turn light on before starting sequence (default: false)
 - Each light is limited to the color temperature range it reports; values outside it are clamped.
 - `mode` (optional): Sequence execution mode (default: "standard")
@@ -379,16 +381,16 @@ data:
   - `"solar"`: Adapts color temperature based on the sun's elevation angle, polling every 60 seconds
 - `schedule_steps` (optional, required for schedule mode): List of time-of-day steps. Each step is an object with:
   - `time` (required): A fixed time (e.g., `"12:00"`) or a sun-relative offset (e.g., `"sunrise+30"`, `"sunset-60"`)
-  - `color_temp` (required): Color temperature in kelvin (2000-6500)
+  - `color_temp` (required): Color temperature in kelvin (2000-9000; each light is limited to its own range, 6500K for most lights)
   - `brightness` (required): Brightness level (1-255)
   - `label` (optional): Friendly name for the step (e.g., "Morning", "Midday")
 - `solar_steps` (optional, required for solar mode): List of solar elevation steps. Each step is an object with:
   - `sun_elevation` (required): Sun angle in degrees (-90 to 90)
-  - `color_temp` (required): Color temperature in kelvin (2000-6500)
+  - `color_temp` (required): Color temperature in kelvin (2000-9000; each light is limited to its own range, 6500K for most lights)
   - `brightness` (required): Brightness level (1-255)
   - `phase` (optional): When the step applies -- `"rising"` (sun ascending), `"setting"` (sun descending), or `"any"` (both). Default: `"any"`
 - **Step 1 fields** (required for standard mode if not using preset):
-  - `step_1_color_temp`: Color temperature in kelvin (2000-6500)
+  - `step_1_color_temp`: Color temperature in kelvin (2000-9000; each light is limited to its own range, 6500K for most lights)
   - `step_1_brightness`: Brightness level (1-255)
   - `step_1_transition`: Time in seconds to transition to this step (0-3600)
   - `step_1_hold`: Time to hold at this step after transition completes (0-3600)
@@ -807,16 +809,17 @@ data:
 
 **Parameters:**
 
-- `entity_id` (required): T1 LED Strip entity
+- `entity_id` (required): T1 LED Strip or H1 Outdoor Lights entity
 - `enabled` (required): Enable or disable music sync mode
 - `sensitivity` (optional): Audio sensitivity level (default: "low")
   - `"low"`: Lower microphone sensitivity
   - `"high"`: Higher microphone sensitivity
-- `audio_effect` (optional): Audio-reactive effect type (default: "random")
+- `audio_effect` (optional): Audio-reactive effect type (default: `"random"` on the T1 Strip, `"stretch"` on the H1). An effect the light does not have is refused
   - `"random"`: Random reactive effects
   - `"blink"`: Blink effect
   - `"rainbow"`: Rainbow effect
   - `"wave"`: Wave effect
+  - H1 Outdoor Lights: `"stretch"`, `"pulse"`, `"running"` or `"blink"`. On the H1, `"low"` and `"high"` sensitivity map to 30 and 80 on its 0-100 scale
 
 ---
 

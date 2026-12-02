@@ -118,10 +118,16 @@ class TestCCTColorTempRange:
                 {**CCT_CALL, "step_1_color_temp": 1999}
             )
 
-    def test_step_rejects_6501(self):
+    def test_step_accepts_9000(self):
+        result = SERVICE_START_CCT_SEQUENCE_SCHEMA(
+            {**CCT_CALL, "step_1_color_temp": 9000}
+        )
+        assert result["step_1_color_temp"] == 9000
+
+    def test_step_rejects_9001(self):
         with pytest.raises(vol.Invalid):
             SERVICE_START_CCT_SEQUENCE_SCHEMA(
-                {**CCT_CALL, "step_1_color_temp": 6501}
+                {**CCT_CALL, "step_1_color_temp": 9001}
             )
 
     def test_solar_step_accepts_2000(self):

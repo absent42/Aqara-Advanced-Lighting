@@ -6,7 +6,7 @@ from typing import Any
 
 from homeassistant.const import ATTR_ENTITY_ID
 from homeassistant.core import HomeAssistant, ServiceCall
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from ..const import (
     ATTR_AUDIO_ENTITY,
@@ -47,6 +47,7 @@ from ..const import (
     EVENT_EFFECT_STOPPED,
     PRESET_TYPE_EFFECT,
     T2_RGB_MODELS,
+    H1_MODELS,
     brightness_percent_to_device,
 )
 from ..light_capabilities import (
@@ -418,6 +419,16 @@ async def handle_set_dynamic_effect(hass: HomeAssistant, call: ServiceCall) -> N
                         "device": aqara_device.name,
                     },
                 )
+            if aqara_device.model_id in H1_MODELS:
+                # Like the T2, the H1 has no live speed attribute: every speed
+                # change resends the whole effect.
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN,
+                    translation_key="audio_effect_h1_not_supported",
+                    translation_placeholders={
+                        "device": aqara_device.name,
+                    },
+                )
 
     # Second pass: process each validated entity
     for (
@@ -476,8 +487,26 @@ async def handle_set_dynamic_effect(hass: HomeAssistant, call: ServiceCall) -> N
             }
         instance_groups[entry_id]["entities"].append((entity_id, dynamic_effect))
 
+    # The H1 starts its effect preview at the requested brightness: the level is
+    # set first. A later brightness command would keep the preview too (checked
+    # on hardware), but setting it first avoids a visible jump in level.
+    brightness_first = {
+        entity_id
+        for entity_id, _, aqara_device, _, _, _ in validated_entities
+        if aqara_device.model_id in H1_MODELS
+    } if brightness is not None else set()
+    for entity_id in brightness_first:
+        await hass.services.async_call(
+            "light",
+            "turn_on",
+            {"entity_id": entity_id, "brightness": brightness},
+            blocking=True,
+            context=_get_context_and_record(hass, entity_id),
+        )
+
     # Send effects to all devices, grouped by instance
     all_entities_published: list[tuple[str, DynamicEffect, StateManager]] = []
+    failed_entities: dict[str, str] = {}
 
     for entry_id, group_data in instance_groups.items():
         group_backend = group_data["backend"]
@@ -491,21 +520,25 @@ async def handle_set_dynamic_effect(hass: HomeAssistant, call: ServiceCall) -> N
                 len(group_entities),
                 entry_id,
             )
-            await group_backend.async_send_batch_effects(
+            # Backends that can tell return {entity_id: error} for failed sends
+            batch_failures = await group_backend.async_send_batch_effects(
                 [(eid, eff) for eid, eff in group_entities],
             )
+            if isinstance(batch_failures, dict):
+                failed_entities.update(batch_failures)
         else:
             # Non-synchronized or single device - send sequentially
             for eid, dynamic_effect in group_entities:
                 try:
                     await group_backend.async_send_effect(eid, dynamic_effect)
-                except Exception as ex:
+                except Exception as ex:  # noqa: BLE001 - reported below
                     _LOGGER.warning("Failed to send effect to %s: %s", eid, ex)
-                    continue
+                    failed_entities[eid] = str(ex)
 
-        # Add to combined list for marking effects active
+        # Only effects that reached the light are marked active
         for entity_data in group_entities:
-            all_entities_published.append((*entity_data, group_state_manager))
+            if entity_data[0] not in failed_entities:
+                all_entities_published.append((*entity_data, group_state_manager))
 
     # Turn on lights after effect writes so the device has colors
     # configured before powering on, avoiding a brief flash of wrong colors
@@ -536,6 +569,8 @@ async def handle_set_dynamic_effect(hass: HomeAssistant, call: ServiceCall) -> N
     if brightness is not None:
         brightness_tasks = []
         for entity_id, _, _ in all_entities_published:
+            if entity_id in brightness_first:
+                continue
             brightness_tasks.append(
                 hass.services.async_call(
                     "light",
@@ -553,7 +588,10 @@ async def handle_set_dynamic_effect(hass: HomeAssistant, call: ServiceCall) -> N
             )
             for idx, result in enumerate(results):
                 if isinstance(result, Exception):
-                    entity_id = all_entities_published[idx][0]
+                    entity_id = [
+                        eid for eid, _, _ in all_entities_published
+                        if eid not in brightness_first
+                    ][idx]
                     _LOGGER.warning(
                         "Failed to set brightness for %s: %s", entity_id, result
                     )
@@ -617,6 +655,16 @@ async def handle_set_dynamic_effect(hass: HomeAssistant, call: ServiceCall) -> N
                         state.audio_modulator = modulator
                         state.audio_engine = engine
                     break
+
+    if failed_entities:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="effect_send_failed",
+            translation_placeholders={
+                "entities": ", ".join(sorted(failed_entities)),
+                "error": "; ".join(sorted(set(failed_entities.values()))),
+            },
+        )
 
 async def handle_stop_effect(hass: HomeAssistant, call: ServiceCall) -> None:
     """Handle stop_effect service call."""

@@ -101,6 +101,11 @@ MODEL_T2_CCT_E26: Final = "lumi.light.agl002"
 MODEL_T2_CCT_E27: Final = "lumi.light.agl004"
 MODEL_T2_CCT_GU10_230V: Final = "lumi.light.agl006"
 MODEL_T2_CCT_GU10_110V: Final = "lumi.light.agl008"
+# Permanent Outdoor Lights H1 (eaves light, individually addressable pods).
+# ZHA only: it uses the Aqara Lighting cluster 0xFC0F (see h1_protocol.py),
+# which Zigbee2MQTT has no converter for yet.
+MODEL_H1_OUTDOOR: Final = "lumi.models.4447_6206"
+H1_MODELS: Final = frozenset({MODEL_H1_OUTDOOR})
 
 # T2 RGB models require effect_speed before effect_colors in MQTT payload
 # Writing speed restarts the effect with default colors on T2 firmware
@@ -165,9 +170,11 @@ PROJECTION_DARK_THRESHOLD: Final = 0.12
 MIN_BRIGHTNESS_PERCENT: Final = 1  # Minimum percentage for UI
 MAX_BRIGHTNESS_PERCENT: Final = 100  # Maximum percentage for UI
 
-# CCT sequence input range; each light is clamped to its own reported range
+# CCT sequence input range; each light is clamped to its own reported range,
+# so a step above a light's maximum (6500K for most lights, 9000K for the H1
+# Outdoor Lights) runs at that maximum
 CCT_SEQUENCE_MIN_KELVIN: Final = 2000
-CCT_SEQUENCE_MAX_KELVIN: Final = 6500
+CCT_SEQUENCE_MAX_KELVIN: Final = 9000
 
 # Fallback range for lights that do not report min/max color temp
 MIN_COLOR_TEMP_KELVIN: Final = 2700
@@ -217,6 +224,10 @@ MUSIC_SYNC_EFFECT_RANDOM: Final = "random"
 MUSIC_SYNC_EFFECT_BLINK: Final = "blink"
 MUSIC_SYNC_EFFECT_RAINBOW: Final = "rainbow"
 MUSIC_SYNC_EFFECT_WAVE: Final = "wave"
+# H1 Outdoor Lights music sync ("flow mode") effects
+MUSIC_SYNC_EFFECT_STRETCH: Final = "stretch"
+MUSIC_SYNC_EFFECT_PULSE: Final = "pulse"
+MUSIC_SYNC_EFFECT_RUNNING: Final = "running"
 
 VALID_MUSIC_SYNC_SENSITIVITIES: Final = {
     MUSIC_SYNC_SENSITIVITY_LOW,
@@ -228,6 +239,30 @@ VALID_MUSIC_SYNC_EFFECTS: Final = {
     MUSIC_SYNC_EFFECT_BLINK,
     MUSIC_SYNC_EFFECT_RAINBOW,
     MUSIC_SYNC_EFFECT_WAVE,
+    MUSIC_SYNC_EFFECT_STRETCH,
+    MUSIC_SYNC_EFFECT_PULSE,
+    MUSIC_SYNC_EFFECT_RUNNING,
+}
+
+# Effects each music-sync device accepts. "blink" is valid on both.
+T1_STRIP_MUSIC_SYNC_EFFECTS: Final = frozenset({
+    MUSIC_SYNC_EFFECT_RANDOM,
+    MUSIC_SYNC_EFFECT_BLINK,
+    MUSIC_SYNC_EFFECT_RAINBOW,
+    MUSIC_SYNC_EFFECT_WAVE,
+})
+H1_MUSIC_SYNC_EFFECTS: Final = frozenset({
+    MUSIC_SYNC_EFFECT_STRETCH,
+    MUSIC_SYNC_EFFECT_PULSE,
+    MUSIC_SYNC_EFFECT_RUNNING,
+    MUSIC_SYNC_EFFECT_BLINK,
+})
+# Models with an on-device microphone (set_music_sync)
+MUSIC_SYNC_MODELS: Final = frozenset({MODEL_T1_STRIP, MODEL_H1_OUTDOOR})
+# H1 sensitivity is 0-100; map the shared low/high choice onto it.
+H1_MUSIC_SYNC_SENSITIVITY: Final = {
+    MUSIC_SYNC_SENSITIVITY_LOW: 30,
+    MUSIC_SYNC_SENSITIVITY_HIGH: 80,
 }
 
 # Music sync Z2M MQTT payload keys
@@ -660,6 +695,7 @@ MODEL_FRIENDLY_NAMES: Final = {
     MODEL_T2_CCT_E27: "T2 CCT bulb (E27)",
     MODEL_T2_CCT_GU10_230V: "T2 CCT bulb (GU10 230V)",
     MODEL_T2_CCT_GU10_110V: "T2 CCT bulb (GU10 110V)",
+    MODEL_H1_OUTDOOR: "Permanent Outdoor Lights H1",
 }
 
 # Effect presets from Aqara app
@@ -700,6 +736,45 @@ PRESET_T1_STRIP_LUCY_IN_THE_SKY: Final = "t1_strip_lucy_in_the_sky"
 PRESET_T1_STRIP_RUNNING_UP_THAT_HILL: Final = "t1_strip_running_up_that_hill"
 PRESET_T1_STRIP_NEON: Final = "t1_strip_neon"
 
+# H1 Outdoor Lights presets (the Aqara app's scenes stored on the light)
+PRESET_H1_CANDLELIGHT: Final = "h1_candlelight"
+PRESET_H1_SECURITY: Final = "h1_security"
+PRESET_H1_CHRISTMAS: Final = "h1_christmas"
+PRESET_H1_CANDY_CANE: Final = "h1_candy_cane"
+PRESET_H1_HALLOWEEN: Final = "h1_halloween"
+PRESET_H1_4TH_OF_JULY: Final = "h1_4th_of_july"
+PRESET_H1_THANKSGIVING: Final = "h1_thanksgiving"
+PRESET_H1_NEW_YEARS_EVE: Final = "h1_new_years_eve"
+PRESET_H1_CHEER: Final = "h1_cheer"
+PRESET_H1_EUPHORIA: Final = "h1_euphoria"
+PRESET_H1_DOPAMINE: Final = "h1_dopamine"
+PRESET_H1_NEON: Final = "h1_neon"
+PRESET_H1_SUNSET: Final = "h1_sunset"
+PRESET_H1_BLUES: Final = "h1_blues"
+PRESET_H1_STREAM: Final = "h1_stream"
+PRESET_H1_RIPPLES: Final = "h1_ripples"
+PRESET_H1_FIREFLIES: Final = "h1_fireflies"
+PRESET_H1_SECRET_GARDEN: Final = "h1_secret_garden"
+PRESET_H1_CHINESE_NEW_YEAR: Final = "h1_chinese_new_year"
+PRESET_H1_EASTER: Final = "h1_easter"
+PRESET_H1_VALENTINES_DAY: Final = "h1_valentines_day"
+PRESET_H1_FATHERS_DAY: Final = "h1_fathers_day"
+PRESET_H1_MOTHERS_DAY: Final = "h1_mothers_day"
+PRESET_H1_HOLIDAY: Final = "h1_holiday"
+PRESET_H1_FOUR_LEAF_CLOVER: Final = "h1_four_leaf_clover"
+PRESET_H1_HIGHLIGHT: Final = "h1_highlight"
+PRESET_H1_HEALING: Final = "h1_healing"
+PRESET_H1_SWEET: Final = "h1_sweet"
+PRESET_H1_JOY: Final = "h1_joy"
+PRESET_H1_DREAM: Final = "h1_dream"
+PRESET_H1_DYNAMIC: Final = "h1_dynamic"
+PRESET_H1_EARLY_SPRING: Final = "h1_early_spring"
+PRESET_H1_HIGH_SUMMER: Final = "h1_high_summer"
+PRESET_H1_WINTER_SNOW: Final = "h1_winter_snow"
+PRESET_H1_DUSK: Final = "h1_dusk"
+PRESET_H1_OCEAN: Final = "h1_ocean"
+PRESET_H1_NEBULA: Final = "h1_nebula"
+
 # CCT sequence presets
 PRESET_CCT_GOODNIGHT: Final = "goodnight"
 PRESET_CCT_WAKEUP: Final = "wakeup"
@@ -708,6 +783,11 @@ PRESET_CCT_MINDFUL_BREATHING: Final = "mindful_breathing"
 PRESET_CCT_CIRCADIAN: Final = "circadian"
 PRESET_CCT_SOLAR_WARM: Final = "solar_warm"
 PRESET_CCT_SOLAR_PRODUCTIVE: Final = "solar_productive"
+# Plain white scenes from the Aqara app (H1 Outdoor Lights scenes 0, 3, 25, 26)
+PRESET_CCT_RELAX: Final = "relax"
+PRESET_CCT_NIGHT: Final = "night"
+PRESET_CCT_WARM: Final = "warm"
+PRESET_CCT_FOCUS: Final = "focus"
 
 CCT_MODE_STANDARD: Final = "standard"
 CCT_MODE_SOLAR: Final = "solar"

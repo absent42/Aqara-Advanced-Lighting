@@ -4,6 +4,7 @@ from functools import lru_cache
 from typing import Final
 
 from .const import (
+    MODEL_H1_OUTDOOR,
     MODEL_T1M_20_SEGMENT,
     MODEL_T1M_26_SEGMENT,
     MODEL_T1_STRIP,
@@ -16,6 +17,7 @@ from .const import (
     MODEL_T2_CCT_GU10_110V,
     MODEL_T2_CCT_GU10_230V,
 )
+from .h1_protocol import DEFAULT_POD_COUNT, H1_EFFECTS
 from .models import AqaraLightModel, DeviceCapabilities, EffectType
 
 # Device capability definitions for each Aqara light model
@@ -93,6 +95,15 @@ CAPABILITIES_T2_CCT: Final = DeviceCapabilities(
     model_name="Aqara T2 CCT Bulb",
 )
 
+CAPABILITIES_H1_OUTDOOR: Final = DeviceCapabilities(
+    model=AqaraLightModel.H1_OUTDOOR,
+    segment_count=DEFAULT_POD_COUNT,  # one segment per light pod
+    supported_effects=[EffectType(name) for name in H1_EFFECTS],
+    supports_segment_addressing=True,
+    supports_effect_segments=False,  # effects always cover the whole string
+    model_name="Aqara Permanent Outdoor Lights H1",
+)
+
 # Mapping from Z2M model ID to capabilities
 MODEL_CAPABILITIES: Final[dict[str, DeviceCapabilities]] = {
     MODEL_T1M_20_SEGMENT: CAPABILITIES_T1M_20,
@@ -106,6 +117,7 @@ MODEL_CAPABILITIES: Final[dict[str, DeviceCapabilities]] = {
     MODEL_T2_CCT_E27: CAPABILITIES_T2_CCT,
     MODEL_T2_CCT_GU10_230V: CAPABILITIES_T2_CCT,
     MODEL_T2_CCT_GU10_110V: CAPABILITIES_T2_CCT,
+    MODEL_H1_OUTDOOR: CAPABILITIES_H1_OUTDOOR,
 }
 
 @lru_cache(maxsize=32)

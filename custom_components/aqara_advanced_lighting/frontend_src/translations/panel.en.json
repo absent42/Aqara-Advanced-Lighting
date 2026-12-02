@@ -93,7 +93,8 @@
     "t2_bulb": "T2 Bulb",
     "t1": "T1",
     "t1m": "T1M",
-    "t1_strip": "T1 Strip"
+    "t1_strip": "T1 Strip",
+    "h1_outdoor": "H1 Outdoor Lights"
   },
   "sections": {
     "dynamic_effects": "Dynamic Effects",
@@ -240,6 +241,7 @@
     "t2_cct": "T2 CCT",
     "t1m": "T1M",
     "t1_strip": "T1 Strip",
+    "h1_outdoor": "H1 Outdoor Lights",
     "other": "Other",
     "more_devices": "+{count} more",
     "show_less": "Show less"
@@ -395,7 +397,7 @@
   },
   "music_sync": {
     "title": "Music Sync",
-    "subtitle": "T1 Strip audio-reactive mode",
+    "subtitle": "T1 Strip and H1 Outdoor Lights audio-reactive mode",
     "enabled_label": "Music sync",
     "sensitivity_label": "Sensitivity",
     "sensitivity_low": "Low",
@@ -405,6 +407,9 @@
     "effect_blink": "Blink",
     "effect_rainbow": "Rainbow",
     "effect_wave": "Wave",
+    "effect_stretch": "Stretch",
+    "effect_pulse": "Pulse",
+    "effect_running": "Running",
     "active_label": "Music sync active"
   },
   "dynamic_scene": {
@@ -537,6 +542,25 @@
     "mode_tempo": "Tempo",
     "mode_combined": "Combined",
     "range_min_label": "Range min",
-    "range_max_label": "Range max"
+    "range_max_label": "Range max",
+    "h1_effect_names": {
+      "breathing": "Breathe",
+      "candlelight": "Candle",
+      "colorful": "Colorful",
+      "gradient": "Gradient",
+      "alternate_breathing": "Alternate breathing",
+      "forward_flow": "Forward flow",
+      "reverse_flow": "Reverse flow",
+      "jump": "Jump",
+      "celebration": "Celebration",
+      "bidirectional_celebration": "Bidirectional celebration",
+      "chase": "Chase",
+      "reverse_chase": "Reverse chase",
+      "starry": "Starry",
+      "bounce": "Bounce",
+      "meteor": "Meteor",
+      "reverse_meteor": "Reverse meteor",
+      "stack": "Stack"
+    }
   }
 }

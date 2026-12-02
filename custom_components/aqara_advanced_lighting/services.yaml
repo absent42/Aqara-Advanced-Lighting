@@ -52,6 +52,37 @@ set_dynamic_effect:
             # T2 Bulb effects
             - label: "Candlelight"
               value: "candlelight"
+            # H1 Outdoor Lights effects (plus Breathing and Candlelight)
+            - label: "Colorful"
+              value: "colorful"
+            - label: "Gradient"
+              value: "gradient"
+            - label: "Alternate breathing"
+              value: "alternate_breathing"
+            - label: "Forward flow"
+              value: "forward_flow"
+            - label: "Reverse flow"
+              value: "reverse_flow"
+            - label: "Jump"
+              value: "jump"
+            - label: "Celebration"
+              value: "celebration"
+            - label: "Bidirectional celebration"
+              value: "bidirectional_celebration"
+            - label: "Chase"
+              value: "chase"
+            - label: "Reverse chase"
+              value: "reverse_chase"
+            - label: "Starry"
+              value: "starry"
+            - label: "Bounce"
+              value: "bounce"
+            - label: "Meteor"
+              value: "meteor"
+            - label: "Reverse meteor"
+              value: "reverse_meteor"
+            - label: "Stack"
+              value: "stack"
           mode: dropdown
     speed:
       name: Speed
@@ -250,7 +281,7 @@ stop_effect:
 
 set_segment_pattern:
   name: Set segment pattern
-  description: Set individual segment colors on T1M and T1 Strip lights. Use presets from the Aqara app or create custom patterns.
+  description: Set individual segment colors on T1M, T1 Strip and H1 Outdoor Lights (one segment per pod). Use presets from the Aqara app or create custom patterns.
   target:
     entity:
       domain: light
@@ -323,7 +354,7 @@ set_segment_pattern:
 
 create_gradient:
   name: Create gradient
-  description: Create a smooth color gradient across segments on T1M and T1 Strip lights. Use 2-6 colors for the gradient.
+  description: Create a smooth color gradient across segments on T1M, T1 Strip and H1 Outdoor Lights. Use 2-6 colors for the gradient.
   target:
     entity:
       domain: light
@@ -419,7 +450,7 @@ create_gradient:
 
 create_blocks:
   name: Create blocks
-  description: Create evenly spaced blocks of color across segments on T1M and T1 Strip lights. Use 1-6 colors for the blocks.
+  description: Create evenly spaced blocks of color across segments on T1M, T1 Strip and H1 Outdoor Lights. Use 1-6 colors for the blocks.
   target:
     entity:
       domain: light
@@ -1121,7 +1152,7 @@ resume_cct_sequence:
 
 start_segment_sequence:
   name: Start RGB segment sequence
-  description: Start a timed RGB segment sequence on T1M/T1 Strip lights. Create dynamic patterns with custom color activation over time. Use presets or build custom sequences with up to 10 steps. For 11-20 steps, use YAML mode.
+  description: Start a timed RGB segment sequence on T1M/T1 Strip/H1 Outdoor lights. Create dynamic patterns with custom color activation over time. Use presets or build custom sequences with up to 10 steps. For 11-20 steps, use YAML mode.
   target:
     entity:
       domain: light
@@ -2649,7 +2680,7 @@ resume_dynamic_scene:
 
 set_music_sync:
   name: Set music sync
-  description: Control audio-reactive lighting mode on T1 LED Strip. Enables the strip's built-in microphone to react to sound with visual effects.
+  description: Control audio-reactive lighting mode on T1 LED Strip and H1 Outdoor Lights. Enables the light's built-in microphone to react to sound with visual effects. The T1 Strip offers Random, Blink, Rainbow and Wave, the H1 offers Stretch, Pulse, Running and Blink.
   target:
     entity:
       domain: light
@@ -2674,9 +2705,8 @@ set_music_sync:
               value: "high"
     audio_effect:
       name: Effect
-      description: Audio-reactive effect type.
+      description: Audio-reactive effect type. Defaults to Random on the T1 Strip and Stretch on the H1.
       required: false
-      default: "random"
       selector:
         select:
           options:
@@ -2688,6 +2718,13 @@ set_music_sync:
               value: "rainbow"
             - label: "Wave"
               value: "wave"
+            # H1 Outdoor Lights music sync effects (plus Blink)
+            - label: "Stretch"
+              value: "stretch"
+            - label: "Pulse"
+              value: "pulse"
+            - label: "Running"
+              value: "running"
 
 resume_entity_control:
   name: Resume entity control

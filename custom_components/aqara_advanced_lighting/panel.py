@@ -55,6 +55,8 @@ from .const import (
     THUMBNAIL_STORAGE_DIR,
     MODEL_T1M_20_SEGMENT,
     MODEL_T1M_26_SEGMENT,
+    H1_MODELS,
+    MODEL_H1_OUTDOOR,
     MODEL_T1_STRIP,
     MODEL_T2_BULB_E26,
     MODEL_T2_BULB_E27,
@@ -107,6 +109,8 @@ def _classify_device_type(model_id: str) -> str:
         return "t2_bulb"
     if model_id in _T2_CCT_MODEL_IDS:
         return "t2_cct"
+    if model_id in H1_MODELS:
+        return "h1_outdoor"
     return "unknown"
 
 PANEL_URL = "/aqara-advanced-lighting"
@@ -353,6 +357,7 @@ def _build_presets_data() -> dict[str, Any]:
         "t2_bulb": [],
         "t1m": [],
         "t1_strip": [],
+        "h1_outdoor": [],
     }
 
     for preset_id, preset_data in EFFECT_PRESETS.items():
@@ -376,6 +381,8 @@ def _build_presets_data() -> dict[str, Any]:
             category = "t1m"
         elif MODEL_T1_STRIP in device_types:
             category = "t1_strip"
+        elif MODEL_H1_OUTDOOR in device_types:
+            category = "h1_outdoor"
         else:
             continue
 
@@ -1605,6 +1612,7 @@ class SupportedEntitiesView(HomeAssistantView):
                 "t2_cct": 0,
                 "t1m": 0,
                 "t1_strip": 0,
+                "h1_outdoor": 0,
                 "other": 0,
                 "total": 0,
             }

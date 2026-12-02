@@ -67,6 +67,27 @@ describe('resolveFavorites', () => {
     expect(resolved[0].deviceType).toBeUndefined();
   });
 
+  it('resolves a built-in H1 effect for h1_outdoor', () => {
+    const refs: FavoritePresetRef[] = [{ type: 'effect', id: 'h1_christmas' }];
+    const presets = emptyPresets();
+    presets.dynamic_effects.h1_outdoor = [
+      { id: 'h1_christmas', name: 'Christmas' } as DynamicEffectPreset,
+    ];
+    const resolved = resolveFavorites(refs, presets, emptyUserPresets(), ['h1_outdoor']);
+    expect(resolved).toHaveLength(1);
+    expect(resolved[0].deviceType).toBe('h1_outdoor');
+  });
+
+  it('tags a built-in H1-only segment_pattern with h1_outdoor', () => {
+    const refs: FavoritePresetRef[] = [{ type: 'segment_pattern', id: 'h1_easter' }];
+    const presets = emptyPresets();
+    presets.segment_patterns = [
+      { id: 'h1_easter', name: 'Easter', device_types: ['lumi.models.4447_6206'] } as SegmentPatternPreset,
+    ];
+    expect(resolveFavorites(refs, presets, emptyUserPresets(), ['h1_outdoor'])[0].deviceType).toBe('h1_outdoor');
+    expect(resolveFavorites(refs, presets, emptyUserPresets(), ['t1m'])).toHaveLength(0);
+  });
+
   it('resolves a built-in cct_sequence', () => {
     const refs: FavoritePresetRef[] = [{ type: 'cct_sequence', id: 'morning' }];
     const presets = emptyPresets();
@@ -140,6 +161,28 @@ describe('resolveFavorites', () => {
     expect(resolved).toHaveLength(1);
     expect(resolved[0].isUser).toBe(true);
     expect(resolved[0].deviceType).toBe('t1_strip');
+  });
+
+  it('resolves user h1_outdoor presets for an h1_outdoor selection only', () => {
+    const refs: FavoritePresetRef[] = [
+      { type: 'effect', id: 'ue_h1' },
+      { type: 'segment_pattern', id: 'up_h1' },
+      { type: 'segment_sequence', id: 'us_h1' },
+    ];
+    const userPresets = emptyUserPresets();
+    userPresets.effect_presets = [
+      { id: 'ue_h1', name: 'H1 Meteor', device_type: 'h1_outdoor' } as UserEffectPreset,
+    ];
+    userPresets.segment_pattern_presets = [
+      { id: 'up_h1', name: 'H1 Pattern', device_type: 'h1_outdoor' } as UserSegmentPatternPreset,
+    ];
+    userPresets.segment_sequence_presets = [
+      { id: 'us_h1', name: 'H1 Seq', device_type: 'h1_outdoor' } as UserSegmentSequencePreset,
+    ];
+    const resolved = resolveFavorites(refs, emptyPresets(), userPresets, ['h1_outdoor']);
+    expect(resolved).toHaveLength(3);
+    expect(resolved.every(r => r.deviceType === 'h1_outdoor')).toBe(true);
+    expect(resolveFavorites(refs, emptyPresets(), userPresets, ['t1_strip'])).toHaveLength(0);
   });
 
   it('resolves a user dynamic_scene', () => {
