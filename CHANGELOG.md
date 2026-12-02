@@ -7,6 +7,14 @@ All notable changes to the Aqara Advanced Lighting integration will be documente
 ### Added
 
   - Every action now accepts devices, areas, floors and labels as targets, not only light entities. Lights named directly are checked as before. Lights reached through a device, area, floor or label are limited to the ones the action supports, so targeting a room with other brands' lights in it works: segment actions use only lights with segment control, and music sync only T1 Strips. On Home Assistant 2026.11 and later, targets can also exclude entities, devices or areas.
+  - The panel Target section, saved light favorites and the preset favorites card now accept areas, devices, floors and labels, not only individual lights. On Home Assistant 2026.11 and later they can also exclude entities, devices or areas. Targets are live: a light added to an area is picked up automatically.
+  - Cards that target only individual lights also keep an `entities` list next to `target`, so the card still works after a downgrade. `target` wins when both are present, so edit `target:` in YAML, not `entities:`. Existing cards using `entity` or `entities` keep working.
+  - After a downgrade to 1.3.6, cards that target a device, area, floor or label show an error until reconfigured. Cards that target only individual lights keep working.
+  - REST API: the favorites endpoints now return errors as JSON `{"error", "message"}` instead of plain text, and legacy `entities` lists are validated as entity IDs.
+
+### Changed
+
+  - The include non-Aqara lights toggle now only filters the light picker. Non-Aqara lights are always treated as generic lights.
 
 ### Fixed
 

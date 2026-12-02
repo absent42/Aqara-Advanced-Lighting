@@ -20,14 +20,16 @@ Save your frequently used lights and light groups as favorites for quick access:
 
 ## Light selection
 
-Control which lights appear in the entity selector:
+The Target section selects the lights that presets apply to:
 
-- **Include non-Aqara lights toggle** -- Expand light selection beyond Aqara devices
-  - When enabled, shows all Home Assistant light entities
+- Pick entities, devices, areas, floors or labels. Targets are live: a light added to an area or given a label is picked up automatically.
+- On Home Assistant 2026.11 and later, the picker can also exclude entities, devices or areas. **Clear exclusions** removes all exclusions at once.
+- A summary shows how many lights the target reaches, with warnings for items that no longer exist or lights that do not support the selected preset type.
+- Saved light favorites and the preset favorites card use the same target format.
+- **Include non-Aqara lights toggle** -- Only filters the target picker. Non-Aqara lights are always treated as generic lights once the supported list loads
   - Dynamic scenes work with any RGB light (LIFX, Philips Hue, generic RGB bulbs, etc.)
   - CCT sequences work with any CCT-capable light
   - Effects, segment patterns, and segment sequences remain Aqara-only
-  - Useful for creating ambient scenes across your entire home lighting setup
 
 ## Active presets
 

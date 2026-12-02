@@ -17,6 +17,7 @@ The integration provides a REST API for triggering presets, managing saved prese
 - [Built-in presets](#built-in-presets)
 - [User presets](#user-presets)
 - [Favorites](#favorites)
+- [Resolve target](#resolve-target)
 - [Segment zones](#segment-zones)
 - [Audio-reactive runtime controls](#audio-reactive-runtime-controls)
 - [Audio mode registry](#audio-mode-registry)
@@ -379,7 +380,7 @@ Create a copy of an existing preset with an optional custom name.
 
 `GET /api/aqara_advanced_lighting/favorites`
 
-Returns all saved entity favorites for the current user. Favorites are quick-access entity groupings used in the frontend panel.
+Returns all saved light favorites for the current user. Favorites are quick-access light groupings used in the frontend panel. Each favorite stores a `target` and carries `entities`, freshly resolved from that target on every response.
 
 **Example response:**
 
@@ -388,12 +389,81 @@ Returns all saved entity favorites for the current user. Favorites are quick-acc
   "favorites": [
     {
       "id": "abc123",
+      "target": {"area_id": ["upstairs"]},
       "entities": ["light.living_room", "light.bedroom"],
       "name": "Upstairs Lights"
     }
   ]
 }
 ```
+
+### Create, update and delete favorites
+
+- `POST /api/aqara_advanced_lighting/favorites` creates a favorite.
+- `PUT /api/aqara_advanced_lighting/favorites/{id}` updates one.
+- `DELETE /api/aqara_advanced_lighting/favorites/{id}` removes one.
+
+**Request body (POST and PUT):**
+
+```json
+{
+  "name": "Upstairs Lights",
+  "target": {
+    "area_id": ["upstairs"],
+    "exclude": {"entity_id": ["light.lamp"]}
+  }
+}
+```
+
+| Field | Description |
+|-------|-------------|
+| `target` | Standard Home Assistant target: `entity_id`, `device_id`, `area_id`, `floor_id`, `label_id`. `exclude` requires Home Assistant 2026.11 or later. |
+| `entities` | Legacy list of light entity IDs. Validated as entity IDs and stored as an `entity_id` target. |
+| `name` | Optional name, a string of 200 characters or fewer. |
+
+- POST requires `target` or `entities`.
+- On PUT, a given `target` (or `entities`) replaces the stored target. A name-only PUT keeps the existing target.
+- A `null` `target` or `entities` counts as absent.
+
+**Errors:** every 400 is JSON `{"error": code, "message": text}`.
+
+| Code | Description |
+|------|-------------|
+| `invalid_target` | Invalid JSON or body, a bad or empty target, or an invalid `entities` list. |
+| `exclude_unsupported` | `exclude` was sent on a Home Assistant core older than 2026.11. |
+| `invalid_name` | `name` is not a string of 200 characters or fewer. |
+
+---
+
+## Resolve target
+
+`POST /api/aqara_advanced_lighting/resolve_target`
+
+Resolve a target to the lights it currently reaches.
+
+**Request body:**
+
+```json
+{
+  "target": {
+    "area_id": ["lounge"],
+    "exclude": {"entity_id": ["light.lamp"]}
+  }
+}
+```
+
+**Example response:**
+
+```json
+{
+  "entity_ids": ["light.ceiling", "light.strip"],
+  "missing": {"entity_id": ["light.removed"]}
+}
+```
+
+- `entity_ids`: light entities that currently have a state.
+- `missing`: IDs named by the target that no longer exist, keyed by field.
+- Returns 400 when `target` is missing or invalid, with the same JSON error format and the `invalid_target` and `exclude_unsupported` codes as favorites.
 
 ---
 
