@@ -3,7 +3,7 @@
   "name": "Your Pattern Name",
   "description": "Describe the visual appearance of this segment pattern. What colors are used? What is the overall effect?",
   "author": "YourGitHubUsername",
-  "device_types": ["t1", "t1m", "t1_strip"],
+  "device_types": ["t1m", "t1_strip"],
   "tested_on": ["T1M"],
   "icon": "mdi:palette",
   "preset_data": {

@@ -8,11 +8,11 @@ Thank you for your interest in contributing to the Aqara Advanced Lighting integ
 - [Getting Started](#getting-started)
 - [Development Setup](#development-setup)
 - [Code Contributions](#code-contributions)
+- [Adding New Device Support](#adding-new-device-support)
 - [Contributing Language Translations](#contributing-language-translations)
 - [Submitting Custom Presets](#submitting-custom-presets)
 - [Pull Request Process](#pull-request-process)
 - [Testing](#testing)
-- [Code Style](#code-style)
 
 ## Code of Conduct
 
@@ -25,34 +25,40 @@ Thank you for your interest in contributing to the Aqara Advanced Lighting integ
 
 1. Fork the repository on GitHub
 2. Clone your fork locally
-3. Create a new branch for your contribution
+3. Create a new branch from `dev` for your contribution
 4. Make your changes
 5. Test your changes thoroughly
-6. Submit a pull request
+6. Submit a pull request against the `dev` branch
+
+**All pull requests must target the `dev` branch, not `main`.** `main` is the release branch and is only updated from `dev`.
+
+**Each pull request should contain one feature or fix.** Use a separate branch and pull request for each addition.
 
 ## Development Setup
 
 ### Prerequisites
 
-- Python 3.13 or higher
-- Node.js 18 or higher (for frontend build tools only)
-- Home Assistant development environment
-- Docker (for HA dev container, optional)
+- Home Assistant 2026.8.0 or newer
+- The Python version your Home Assistant release requires (current core development uses Python 3.14)
+- Node.js 20.19 or higher (for frontend build and test tools only)
+- A Home Assistant development environment (the core dev container is recommended)
 - Git
 
-**Note**: The frontend is built with Lit (TypeScript/web components). Node.js is only used as a build tool to compile and bundle the frontend code. The final output is vanilla JavaScript that runs in the browser.
+**Note**: The frontend is built with Lit (TypeScript/web components). Node.js is only used to compile, bundle and test the frontend code. The final output is vanilla JavaScript that runs in the browser.
 
 ### Backend Setup
 
 ```bash
-# Clone your fork
+# Clone your fork and switch to the dev branch
 git clone https://github.com/YOUR_USERNAME/Aqara-Advanced-Lighting.git
 cd Aqara-Advanced-Lighting
-
-# Install development dependencies
-pip install -r requirements_test.txt
-pip install -r requirements.txt
+git checkout dev
 ```
+
+The integration has no Python runtime requirements beyond Home Assistant itself. The tests need the `pytest-homeassistant` plugin:
+
+- **Home Assistant core dev container**: the plugin is already installed. Do not `pip install` into the container; it can replace the development build of Home Assistant with a release and break the environment.
+- **Other environments**: in a virtual environment that has Home Assistant installed, run `pip install -r requirements_test.txt`, choosing the `pytest-homeassistant` release that matches your Home Assistant version.
 
 ### Frontend Setup
 
@@ -62,18 +68,30 @@ cd custom_components/aqara_advanced_lighting/frontend_src
 # Install dependencies
 npm install
 
-# Build frontend
+# Build the panel and dashboard card
 npm run build
 
-# Watch mode for development
+# Rebuild the panel on change
 npm run watch
 ```
 
+The build writes `frontend/aqara_panel.js` and `frontend/aqara_preset_favorites_card.js`. Both are committed, so a rebuild is only needed when you change frontend sources or panel translations.
+
 ### Running in Home Assistant
 
-1. Copy the `custom_components/aqara_advanced_lighting` folder to your Home Assistant `custom_components` directory
+To use a released version, install it through [HACS](https://hacs.xyz).
+
+To run your working copy:
+
+1. Link or copy `custom_components/aqara_advanced_lighting` into your Home Assistant `config/custom_components/` directory. A symlink avoids copying after every change:
+   ```bash
+   ln -s /path/to/Aqara-Advanced-Lighting/custom_components/aqara_advanced_lighting \
+     /path/to/config/custom_components/aqara_advanced_lighting
+   ```
 2. Restart Home Assistant
-3. Add the integration through the UI
+3. Add the integration through Settings > Devices & Services
+
+Backend changes need a Home Assistant restart. Frontend changes need a rebuild and a browser refresh.
 
 ## Code Contributions
 
@@ -82,7 +100,8 @@ npm run watch
 We welcome contributions for:
 
 - Bug fixes
-- New features for supported light models (T1, T1M, T1 Strip, T2 Bulb)
+- New features for supported light models (T1, T1M, T1 Strip, T2 RGB and CCT bulbs)
+- Support for new Aqara light models (see [Adding New Device Support](#adding-new-device-support))
 - Performance improvements
 - Documentation improvements
 - Code quality improvements
@@ -100,20 +119,31 @@ This project follows Home Assistant integration quality standards and best pract
 
 #### Python Code
 
-- **Python Version**: 3.13+
+- **Python Version**: The version your Home Assistant release requires
 - **Type Hints**: Required for all functions and methods
-- **Formatting**: Use Ruff for formatting
-- **Linting**: PyLint and Ruff
-- **Type Checking**: MyPy
+- **Formatting**: Ruff
+- **Linting**: Ruff and Pylint
+- **Type Checking**: mypy
 - **Async**: All I/O operations must be async
 - **Error Handling**: Use appropriate Home Assistant exceptions
 - **Documentation**: Docstrings required for all public methods
+- **Constants**: Model IDs, defaults and other fixed values belong in `const.py`
+- **Logging**: Use `_LOGGER`, never `print()`
 
 Example:
+
 ```python
+"""Module docstring."""
+
+from __future__ import annotations
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Aqara Advanced Lighting from a config entry."""
-    # Implementation
+    return True
 ```
 
 #### TypeScript/Lit Frontend Code
@@ -121,11 +151,35 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 The frontend is built with **Lit** (lightweight web components library) and TypeScript:
 
 - **Framework**: Lit 3.x for web components
-- **Language**: TypeScript with modern ES6+ features
+- **Language**: TypeScript with modern ES features
 - **Type Safety**: Full TypeScript type checking
 - **Formatting**: Follow existing code style
 - **Build Output**: Compiles to vanilla JavaScript (no runtime dependencies)
 - **Home Assistant Integration**: Follow HA frontend patterns and custom element standards
+- **Strings**: No hardcoded user-facing text; add it to `frontend_src/translations/panel.en.json`
+
+Example:
+
+```typescript
+import { LitElement, html, css } from 'lit';
+import { customElement, property, state } from 'lit/decorators.js';
+
+@customElement('my-element')
+export class MyElement extends LitElement {
+  @property({ type: String }) public name = '';
+  @state() private _count = 0;
+
+  static styles = css`
+    :host {
+      display: block;
+    }
+  `;
+
+  protected render() {
+    return html`<div>Hello, ${this.name}!</div>`;
+  }
+}
+```
 
 #### Key Rules
 
@@ -133,415 +187,161 @@ The frontend is built with **Lit** (lightweight web components library) and Type
 - Avoid over-engineering
 - Write tests for new functionality
 - Follow existing patterns in the codebase
+- Keep features at parity between the Zigbee2MQTT and ZHA backends
+
+#### Code Comments
+
+- Keep comments succinct. State what the code does or why a non-obvious constraint exists, in as few words as possible.
+- Do not write narratives: no history of how the code came to be, no debugging stories, no "previously this did X" or "we tried Y". That belongs in the commit message or PR description.
+- Do not leave commented-out code or comments that restate the code.
+- Use plain text only, no emojis or icons.
+
+Good:
+```python
+# T2 restarts the effect on a speed write, so colors must follow speed.
+```
+
+Bad:
+```python
+# Originally we sent colors first, but after a lot of testing on the T2 we
+# found that the bulb resets everything when you change the speed, so now...
+```
 
 ### Development Commands
 
-```bash
-# Backend - Run linters
-pre-commit run --all-files
+Run the backend commands from the repository root, in an environment that has Home Assistant installed.
 
-# Backend - Run tests for integration
-scripts/run-tests.sh \
-  --cov=custom_components.aqara_advanced_lighting \
-  --cov-report term-missing
+```bash
+# Backend - Lint and format
+ruff check custom_components/aqara_advanced_lighting/
+ruff format custom_components/aqara_advanced_lighting/
+pylint custom_components/aqara_advanced_lighting/
 
 # Backend - Type checking
-mypy homeassistant/components/aqara_advanced_lighting
+mypy custom_components/aqara_advanced_lighting/
 
-# Backend - Update requirements
-python -m script.gen_requirements_all
+# Backend - Tests
+scripts/run-tests.sh
 
-# Frontend - Build
+# Frontend
 cd custom_components/aqara_advanced_lighting/frontend_src
-npm run build
-
-# Frontend - Development watch mode
-npm run watch
+npm run build   # Build panel and card
+npm test        # Run frontend tests
+npm run watch   # Rebuild panel on change
 ```
+
+## Adding New Device Support
+
+The integration supports two Zigbee backends: Zigbee2MQTT (`mqtt_backend.py`) and ZHA (`zha_backend.py` with the cluster definitions in `quirks.py`). A new device must be supported on both.
+
+### Requirements
+
+- **Both backends**: New device support must cover Zigbee2MQTT and ZHA. Pull requests that add a device to only one backend will not be merged.
+- **Feature parity**: Every feature exposed for the device (effects, segment control, music sync, hardware configuration settings, CCT range and so on) must behave the same on both backends. If the hardware cannot do something on one stack, document why in the PR.
+- **Converter and quirk first**: A fully working Zigbee2MQTT converter and ZHA quirk must exist, and be tested on real hardware, before any integration code is written. The integration only drives attributes that the converter and quirk already expose; it is not the place to reverse-engineer a device.
+
+### Step 1: Zigbee2MQTT converter
+
+1. Write or extend the device definition in [zigbee-herdsman-converters](https://github.com/Koenkk/zigbee-herdsman-converters).
+2. Test it as a Zigbee2MQTT [external converter](https://www.zigbee2mqtt.io/advanced/more/external_converters.html) on the real device. Confirm every attribute the integration needs can be read and written through MQTT, and note the payload key order the device requires.
+3. Submit it upstream. Link the upstream PR, or the merged change and the first Zigbee2MQTT release that includes it, in your integration PR.
+
+### Step 2: ZHA quirk
+
+1. Write a ZHA quirk for the device that defines the manufacturer-specific cluster (`0xFCC0`) and every attribute the integration reads or writes, with the correct types and the Aqara manufacturer code.
+2. Test it on the real device by loading it from ZHA's `custom_quirks_path`. Confirm the quirk is applied (enable debug logging for `zha.quirks`) and that every attribute reads and writes.
+3. Check whether zha-quirks already ships a quirk for the model. If it does, the integration's quirk must take precedence; see `register_quirks()` in `quirks.py`.
+
+zigpy raises `KeyError` when writing an attribute the cluster does not define, so an incomplete quirk fails at runtime rather than silently.
+
+### Step 3: Integration support
+
+Once both stacks are proven on hardware:
+
+1. Add the model IDs and family sets to `const.py`.
+2. Add the device capabilities to `light_capabilities.py`.
+3. Add the cluster and attributes to `quirks.py`, and the attribute IDs to `zha_backend.py`.
+4. Implement the device in both `mqtt_backend.py` and `zha_backend.py`.
+5. Add or update frontend `device_type` handling if the device introduces new capabilities.
+6. Add tests covering both backends.
+7. Update the supported devices table in `README.md` and the device list in `.github/PULL_REQUEST_TEMPLATE.md`.
+
+### What to Include in the PR
+
+- Device name, model ID(s) and firmware version tested
+- Link to the Zigbee2MQTT converter (upstream PR or merged commit) and the minimum Zigbee2MQTT version
+- The ZHA quirk and confirmation that it was tested via `custom_quirks_path`
+- A feature matrix showing each feature tested on Zigbee2MQTT and on ZHA
 
 ## Contributing Language Translations
 
-We welcome translations of the integration into other languages. Translations help make the integration accessible to Home Assistant users worldwide.
-
-### What Gets Translated
-
 The integration has two separate translation systems:
 
-1. **Backend Translations** - Service actions, config flow, and exception messages
-2. **Frontend Panel Translations** - UI labels, buttons, and tooltips in the Aqara Lighting panel
+| | Backend | Frontend panel |
+|---|---|---|
+| Covers | Config flow, service actions, exceptions, repair issues, device triggers and conditions | Panel and dashboard card UI |
+| Location | `custom_components/aqara_advanced_lighting/translations/` | `custom_components/aqara_advanced_lighting/frontend_src/translations/` |
+| Reference file | `en.json` | `panel.en.json` |
+| Your file | `[lang].json` | `panel.[lang].json` |
+| Loaded by | Home Assistant, automatically | Compiled into the JavaScript bundle |
 
-### Translation File Structure
+Use the ISO 639-1 language code for `[lang]` (e.g., `de`, `fr`, `es`). English is currently the only language shipped.
 
-Translations are stored in two separate locations:
+Home Assistant's translation API for custom integrations only serves standard sections (config, services, exceptions), so the panel embeds its translations in the compiled JavaScript.
 
-**Backend Translations** (Home Assistant standard):
-```
-custom_components/aqara_advanced_lighting/translations/
-├── en.json          # English (reference translation)
-├── de.json          # German
-├── fr.json          # French
-├── es.json          # Spanish
-└── [language].json  # Your translation
-```
+### Backend Translations
 
-**Frontend Panel Translations** (embedded in compiled JavaScript):
-```
-custom_components/aqara_advanced_lighting/frontend_src/translations/
-├── panel.en.json    # English panel UI (reference)
-├── panel.de.json    # German panel UI
-├── panel.fr.json    # French panel UI
-└── panel.[lang].json  # Your panel translation
-```
+1. Copy `translations/en.json` to `translations/[lang].json`.
+2. Translate every value. Keep the keys, nesting and placeholders such as `{device}` exactly as they are.
+3. Restart Home Assistant, set your user profile language, and check:
+   - Settings > Devices & Services > Add Integration (config flow)
+   - Developer Tools > Actions, searching for "Aqara" (service actions)
+   - Device automation triggers and conditions for an Aqara light
 
-Each language file uses the ISO 639-1 language code (e.g., `de` for German, `fr` for French, `es` for Spanish).
+Translate every key present in `en.json` rather than working from a list; missing keys fall back to English.
 
-### Why Two Translation Systems?
+### Frontend Panel Translations
 
-Home Assistant's translation API for custom integrations only serves standard sections (config, services, exceptions). Custom UI elements like the panel must embed their translations directly in the compiled JavaScript. This is why panel translations are separate and require a frontend rebuild.
+The panel currently loads English only. `frontend_src/src/panel-translations.ts` imports `panel.en.json` directly and has no locale selection yet, so adding `panel.[lang].json` on its own has no effect. Open an issue before starting a panel translation so locale loading can be added first; `frontend_src/translations/README.md` describes the intended approach.
 
-### How to Create a Translation
+### Translation Rules
 
-#### Step 1: Copy the English Templates
+- **Translate**: all text values (strings after the `:`)
+- **Do not translate**: JSON keys, placeholders like `{device_name}`, or values like `mdi:icon-name`
+- **Preserve structure**: keep the exact same JSON structure and nesting
+- **Style**: be concise, use terminology consistent with Home Assistant in your language, write for non-technical users, no emojis or special characters
 
-You need to translate **both** backend and frontend files:
-
-**Backend Translation:**
-```bash
-cd custom_components/aqara_advanced_lighting/translations/
-cp en.json [your_language_code].json
-```
-
-**Frontend Panel Translation:**
-```bash
-cd custom_components/aqara_advanced_lighting/frontend_src/translations/
-cp panel.en.json panel.[your_language_code].json
-```
-
-For example, to create a German translation:
-```bash
-# Backend
-cd custom_components/aqara_advanced_lighting/translations/
-cp en.json de.json
-
-# Frontend
-cd ../frontend_src/translations/
-cp panel.en.json panel.de.json
-```
-
-#### Step 2: Translate the Content
-
-Open your new translation files and translate all text values while keeping the JSON structure and keys unchanged.
-
-**Backend Translation Structure (en.json):**
+**Capitalization:**
+- **Dialog and section titles**: Title Case, e.g. "Create Effect Preset", "Transition Settings"
+- **Field labels and service names**: sentence case, e.g. "Light entity", "Set dynamic effect"
+- **Descriptions**: sentence case, e.g. "Select the light device to control"
 
 ```json
-{
-  "config": {
-    "step": {
-      "user": {
-        "title": "Set up Aqara Advanced Lighting",
-        "description": "Configure advanced lighting control for Aqara lights via Zigbee2MQTT.",
-        "data": {
-          "z2m_base_topic": "Zigbee2MQTT base topic"
-        }
-      }
-    },
-    "error": {
-      "mqtt_not_loaded": "MQTT integration is not loaded.",
-      "unknown": "An unexpected error occurred."
-    }
-  },
-  "services": {
-    "set_dynamic_effect": {
-      "name": "Set dynamic effect",
-      "description": "Activate a dynamic RGB effect on Aqara lights.",
-      "fields": {
-        "entity_id": {
-          "name": "Light entity",
-          "description": "The light entity or group to control."
-        }
-      }
-    }
-  },
-  "exceptions": {
-    "device_not_found": {
-      "message": "Device {device} was not found."
-    }
-  }
-}
-```
-
-**Frontend Panel Translation Structure (panel.en.json):**
-
-```json
-{
-  "title": "Aqara Advanced Lighting",
-  "tabs": {
-    "activate": "Activate",
-    "effects": "Effects",
-    "patterns": "Patterns"
-  },
-  "editors": {
-    "name_label": "Name",
-    "save_button": "Save",
-    "cancel_button": "Cancel"
-  }
-}
-```
-
-**Important Rules:**
-
-- **DO translate**: All text values (strings after the `:`)
-- **DO NOT translate**: JSON keys, placeholders like `{device_name}`, or special values like `mdi:icon-name`
-- **Preserve structure**: Keep the exact same JSON structure and nesting
-- **Maintain placeholders**: Keep placeholders like `{device_name}` exactly as they appear
-
-#### Step 3: Translation Best Practices
-
-**Language Style:**
-- Be concise and clear
-- Use terminology consistent with Home Assistant in your language
-- Avoid emojis or special characters
-- Write for non-technical users when possible
-
-**Capitalization Rules:**
-- **Dialog/Section Titles**: Use Title Case (capitalize major words)
-  - Examples: "Create Effect Preset", "Segment Pattern Presets", "Transition Settings"
-- **Field Labels/Service Names**: Use sentence case (capitalize only the first word and proper nouns)
-  - Examples: "Light entity", "Color temperature", "Set dynamic effect"
-- **Descriptions**: Use sentence case
-  - Examples: "Select the light device to control", "Brightness level for the effect"
-
-**Context Awareness:**
-- Service descriptions should explain what the service does
-- Field descriptions should clarify what the user needs to provide
-- Error messages should be helpful and actionable
-
-**Good Examples:**
-
-```json
-// Dialog title - Title Case
-"create_effect_title": "Create Effect Preset"
-
-// Field label - Sentence case
-"name": "Effect brightness"
-
-// Description - Sentence case, clear and concise
+// Good - field label in sentence case, concise description
+"name": "Effect brightness",
 "description": "Select the light device to control"
 
-// Bad - Too verbose
+// Bad - field label in Title Case, verbose description
+"name": "Effect Brightness",
 "description": "This is the field where you need to select which light device you want to control"
-
-// Bad - Wrong capitalization for field label (should be sentence case)
-"name": "Effect Brightness"
 ```
 
-### Complete Translation Sections
+### Common Issues
 
-**Backend Translation (en.json)** should include:
+- **Translation not appearing**: check the file name uses the ISO 639-1 code, the JSON is valid, your profile language matches, and Home Assistant was restarted after adding the file.
+- **Partial translation**: missing keys fall back to English. Compare your file with `en.json`.
+- **JSON syntax errors**: look for missing or trailing commas and unescaped quotes. Validate the file before submitting.
 
-1. **config** - Configuration flow text (setup wizard and reconfigure flow)
-2. **exceptions** - Error messages with placeholders
-3. **services** - All service action definitions
+### Submitting a Translation
 
-**Services to Translate:**
-- `set_dynamic_effect` - Set dynamic effect
-- `stop_effect` - Stop effect
-- `set_segment_pattern` - Set segment pattern
-- `create_gradient` - Create gradient
-- `create_blocks` - Create blocks
-- `start_cct_sequence` - Start CCT sequence
-- `stop_cct_sequence` - Stop CCT sequence
-- `pause_cct_sequence` - Pause CCT sequence
-- `resume_cct_sequence` - Resume CCT sequence
-- `start_segment_sequence` - Start RGB segment sequence
-- `stop_segment_sequence` - Stop RGB segment sequence
-- `pause_segment_sequence` - Pause RGB segment sequence
-- `resume_segment_sequence` - Resume RGB segment sequence
+Open a pull request titled "Add [Language Name] translation" that includes:
 
-**Frontend Panel Translation (panel.[lang].json)** should include:
+- The translation file(s)
+- The language name and code
+- The Home Assistant version you tested with
+- Your proficiency in the language
 
-1. **title** - Panel title
-2. **tabs** - Tab labels (Activate, Effects, Patterns, CCT, Segments, Presets, Config)
-3. **errors** - Error messages shown in the panel
-4. **target** - Light selection UI
-5. **presets** - Preset management UI
-6. **dialogs** - Dialog titles and descriptions
-7. **config** - Device configuration UI
-8. **transition_curve** - Transition curve editor
-9. **tooltips** - Hover tooltips
-10. **options** - Dropdown options
-11. **editors** - Form field labels and buttons
-
-### Testing Your Translation
-
-#### Step 1: Rebuild the Frontend (Required for Panel Translations)
-
-If you translated the frontend panel (`panel.[lang].json`), you must rebuild the frontend:
-
-```bash
-cd custom_components/aqara_advanced_lighting/frontend_src
-npm install  # Only needed first time
-npm run build
-```
-
-This compiles your panel translations into the JavaScript bundle.
-
-#### Step 2: Copy Translation Files to Home Assistant
-
-**Backend translation:**
-```bash
-# Copy your backend translation to your HA custom_components folder
-cp custom_components/aqara_advanced_lighting/translations/[language].json \
-  /config/custom_components/aqara_advanced_lighting/translations/
-```
-
-**Frontend panel (after rebuild):**
-```bash
-# Copy the rebuilt frontend with embedded translations
-cp custom_components/aqara_advanced_lighting/frontend/aqara_panel.js \
-  /config/custom_components/aqara_advanced_lighting/frontend/
-```
-
-#### Step 3: Set Your Language in Home Assistant
-
-- Go to your user profile (click your username)
-- Select Language
-- Choose your translated language
-- Restart Home Assistant to load the new translations
-
-#### Step 4: Test the Translation Appears
-
-**Backend translations:**
-- **Configuration Flow**: Try adding the integration (Settings > Devices & Services > Add Integration)
-- **Services**: Open Developer Tools > Actions and search for "Aqara" services
-- **Error Messages**: Trigger errors (try invalid device IDs) to see exception translations
-
-**Frontend panel translations:**
-- **Panel UI**: Open the Aqara Lighting panel and check all tabs, buttons, and labels
-- **Dialogs**: Open the effect/pattern editors to test dialog translations
-- **Tooltips**: Hover over UI elements to verify tooltip translations
-
-#### Step 5: Verify Completeness
-
-- [ ] All service names appear in your language
-- [ ] All field descriptions are translated
-- [ ] Error messages display in your language
-- [ ] Panel UI is fully translated (if applicable)
-- [ ] No English text appears where it shouldn't
-- [ ] Placeholders like `{device}` remain unchanged
-
-#### Common Issues
-
-**Translation not appearing:**
-- Verify the file is named correctly with the ISO 639-1 code
-- Check JSON syntax is valid (use a JSON validator)
-- Ensure Home Assistant language setting matches your file name
-- Restart Home Assistant after adding the translation file
-
-**Partial translation showing:**
-- Missing translations fall back to English
-- Compare your file structure to `en.json` to find missing keys
-- Ensure all nested objects are complete
-
-**JSON syntax errors:**
-- Use a JSON validator (many online tools available)
-- Common mistakes: missing commas, trailing commas, unescaped quotes
-- Validate before submitting
-
-### Submitting Your Translation
-
-#### Prepare the Pull Request
-
-1. **Ensure completeness:**
-   - All sections translated (both backend and frontend if applicable)
-   - JSON syntax is valid
-   - Frontend rebuilt if panel translation was added
-   - Tested in Home Assistant
-   - No English text remains (except in placeholders/keys)
-
-2. **Files to include in your PR:**
-   - **Backend translation**: `custom_components/aqara_advanced_lighting/translations/[language].json`
-   - **Frontend panel translation** (optional): `custom_components/aqara_advanced_lighting/frontend_src/translations/panel.[language].json`
-   - **Rebuilt frontend** (if panel translation added): `custom_components/aqara_advanced_lighting/frontend/aqara_panel.js`
-
-3. **Create a pull request with:**
-   - Clear PR title: "Add [Language Name] translation"
-   - Description including:
-     - Language name and code
-     - What was translated (backend only, or backend + frontend panel)
-     - Confirmation of testing
-     - Native language proficiency level
-
-**Example PR Description (Backend + Frontend):**
-
-```markdown
-## Description
-Add German (de) translation for Aqara Advanced Lighting integration
-
-## Details
-- Language: German (de)
-- Translated sections:
-  - Backend: Config flow, services, exceptions
-  - Frontend: Panel UI (all tabs, dialogs, tooltips)
-- Testing: Tested in Home Assistant 2025.12 with German locale
-- Native speaker: Yes
-
-## Files Changed
-- `translations/de.json` - Backend translation
-- `frontend_src/translations/panel.de.json` - Frontend panel translation
-- `frontend/aqara_panel.js` - Rebuilt frontend with German translations
-
-## Checklist
-- [x] All sections translated
-- [x] JSON syntax validated
-- [x] Frontend rebuilt (npm run build)
-- [x] Tested in Home Assistant
-- [x] No English text in values
-- [x] Follows translation best practices
-```
-
-**Example PR Description (Backend Only):**
-
-```markdown
-## Description
-Add German (de) translation for Aqara Advanced Lighting integration (backend only)
-
-## Details
-- Language: German (de)
-- Translated sections: Config flow, services, exceptions
-- Testing: Tested in Home Assistant 2025.12 with German locale
-- Native speaker: Yes
-
-## Files Changed
-- `translations/de.json` - Backend translation
-
-## Checklist
-- [x] All sections translated
-- [x] JSON syntax validated
-- [x] Tested in Home Assistant
-- [x] No English text in values
-- [x] Follows translation best practices
-```
-
-#### Translation Updates
-
-If you notice issues with an existing translation or want to improve it:
-
-1. Open the existing translation file
-2. Make your improvements
-3. Test the changes
-4. Submit a pull request with a clear description of what was improved
-
-### Translation Maintenance
-
-Translations may need updates when:
-- New services are added
-- Service parameters change
-- New error messages are added
-- UI text is modified
-
-If you maintain a translation, watch for integration updates that might require translation updates.
+When new services, fields, errors or UI text are added, existing translations need the new keys. If you maintain a translation, check each release for changes to `en.json`.
 
 ## Submitting Custom Presets
 
@@ -603,7 +403,7 @@ We welcome community-created presets that showcase creative uses of the lights. 
    - Replace `type=effect` with your preset type: `effect`, `segment_pattern`, `cct_sequence`, `segment_sequence`, or `dynamic_scene`
    - Find your preset in the JSON response and copy the preset data
 
-3. Create a preset submission file in `preset_submissions/` directory:
+3. Create a preset submission file in the `preset_submissions/` directory, starting from the matching `TEMPLATE_*.json` file there:
 
 **File naming**: `preset_type_name.json`
 
@@ -615,7 +415,7 @@ We welcome community-created presets that showcase creative uses of the lights. 
   "name": "Ocean Waves",
   "description": "Gentle blue-green waves reminiscent of ocean water",
   "author": "YourGitHubUsername",
-  "device_types": ["t1m", "t1"],
+  "device_types": ["t1m"],
   "tested_on": ["T1M"],
   "icon": "mdi:waves",
   "preset_data": {
@@ -645,7 +445,7 @@ We welcome community-created presets that showcase creative uses of the lights. 
   "name": "Preset Name",
   "description": "Detailed description of what the preset does",
   "author": "GitHub username",
-  "device_types": ["t2_bulb", "t1", "t1m", "t1_strip"],
+  "device_types": ["t2_bulb", "t2_cct", "t1m", "t1_strip"],
   "tested_on": ["T1M", "T2 Bulb"],
   "icon": "mdi:icon-name",
   "preset_data": {
@@ -654,9 +454,21 @@ We welcome community-created presets that showcase creative uses of the lights. 
 }
 ```
 
+Device type values:
+
+- `t2_bulb` - T2 RGB bulbs
+- `t2_cct` - T2 CCT bulbs
+- `t1m` - T1 (20 segment) and T1M (26 segment) ceiling lights, RGB ring
+- `t1m_white` - T1 and T1M ceiling lights, white (CCT) light
+- `t1_strip` - T1 LED Strip
+- `generic_rgb` - Any RGB-capable light
+- `generic_cct` - Any CCT-capable light
+
+Older presets may use `t1`, a legacy alias for `t1m`. Use `t1m` in new submissions.
+
 #### CCT Solar and Schedule Presets
 
-CCT sequences support three modes. Solar and schedule presets use the same `cct_sequence` preset type but include mode-specific fields:
+CCT sequences support three modes: standard, solar and schedule. Solar and schedule submissions use the `cct_solar` and `cct_schedule` preset types and set `mode` in `preset_data`. They are stored alongside standard sequences under `cct_sequence_presets` in an export.
 
 **Solar mode** - Color temperature tracks the sun's elevation in real time:
 ```json
@@ -791,59 +603,47 @@ Dynamic scene fields:
 
 ### Before Submitting
 
-1. Ensure all tests pass
+Pull requests must target the `dev` branch. Rebase on the latest `dev` before opening the PR.
+
+**One feature or fix per pull request.** If you have several additions, such as two features, a fix and a preset, or a fix plus an unrelated refactor, open a separate pull request for each. Pull requests that bundle unrelated changes will be asked to split.
+
+1. Ensure all backend and frontend tests pass
 2. Run linters and fix any issues
-3. Update documentation if needed
-4. Add tests for new functionality
-5. Follow commit message guidelines
+3. Rebuild the frontend if you changed frontend sources or panel translations
+4. Update documentation if needed (`README.md`, `docs/`, `CHANGELOG.md`)
+5. Add tests for new functionality
+6. Follow the commit message guidelines
+7. Test with both Z2M & ZHA with real light devices
 
 ### Commit Messages
 
-Use clear, descriptive commit messages:
+Use [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): summary`.
+
+- **Types**: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `chore`
+- **Scope**: the area changed, e.g. `services`, `zha`, `mqtt`, `frontend`, `card`, `presets`
+- **Summary**: imperative mood, lower case, no trailing period
+- **Body** (optional): what changed and why, in short bullet points. No narratives.
 
 ```
-Add ocean waves dynamic effect preset
+feat(presets): add ocean waves effect preset
 
-- Creates gentle blue-green wave effect
-- Tested on T1M with 26 segments
-- Optimized speed for smooth transitions
+- Tested on T1M (26 segments)
 ```
 
-### PR Description Template
-
-```markdown
-## Description
-Brief description of changes
-
-## Type of Change
-- [ ] Bug fix
-- [ ] New feature
-- [ ] Breaking change
-- [ ] Documentation update
-- [ ] Preset submission
-
-## Testing
-Describe testing performed:
-- Hardware tested on
-- Test cases covered
-- Screenshots/videos (if applicable)
-
-## Checklist
-- [ ] Code follows project style guidelines
-- [ ] Self-review completed
-- [ ] Comments added for complex code
-- [ ] Documentation updated
-- [ ] Tests added/updated
-- [ ] All tests pass
-- [ ] No new warnings
 ```
+fix(zha): skip ignored ZHA config entries in device lookup
+```
+
+### PR Description
+
+Opening a pull request pre-fills the description from [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md). Complete every section that applies, including the hardware and backends you tested on.
 
 ### Review Process
 
 1. Maintainer reviews code/preset
-2. Automated tests run
+2. Automated validation runs (HACS and hassfest)
 3. Feedback provided if changes needed
-4. Approval and merge when ready
+4. Approval and merge into `dev` when ready
 
 ## Testing
 
@@ -877,6 +677,16 @@ Run it inside whatever environment has Home Assistant installed:
 docker exec <container> /workspaces/integrations/aqara_advanced_lighting/scripts/run-tests.sh
 ```
 
+### Frontend Tests
+
+```bash
+cd custom_components/aqara_advanced_lighting/frontend_src
+npm test            # Run once
+npm run test:watch  # Re-run on change
+```
+
+Frontend tests use Vitest with happy-dom and sit next to the source as `*.test.ts`.
+
 ### Manual Testing
 
 1. Install integration in test Home Assistant instance
@@ -891,75 +701,20 @@ docker exec <container> /workspaces/integrations/aqara_advanced_lighting/scripts
 - [ ] No errors in Home Assistant logs
 - [ ] UI elements display correctly
 - [ ] Works on all supported device types (if applicable)
+- [ ] Works on both Zigbee2MQTT and ZHA (if applicable)
 - [ ] Error handling works properly
 - [ ] Performance is acceptable
-
-## Code Style
-
-### Python
-
-Follow PEP 8 and Home Assistant guidelines:
-
-```python
-"""Module docstring."""
-from __future__ import annotations
-
-import asyncio
-from typing import Any
-
-from homeassistant.core import HomeAssistant
-from homeassistant.config_entries import ConfigEntry
-
-async def async_setup_entry(
-    hass: HomeAssistant,
-    entry: ConfigEntry
-) -> bool:
-    """Set up from config entry."""
-    # Implementation
-    return True
-```
-
-### TypeScript/Lit
-
-```typescript
-import { LitElement, html, css } from 'lit';
-import { customElement, property, state } from 'lit/decorators.js';
-
-@customElement('my-element')
-export class MyElement extends LitElement {
-  @property({ type: String }) public name = '';
-  @state() private _count = 0;
-
-  static styles = css`
-    :host {
-      display: block;
-    }
-  `;
-
-  protected render() {
-    return html`
-      <div>Hello, ${this.name}!</div>
-    `;
-  }
-}
-```
+- [ ] Tested on actual light devices with both Z2M & ZHA
 
 ## Questions or Issues?
 
 - Check existing [issues](https://github.com/absent42/Aqara-Advanced-Lighting/issues)
-- Review the codebase and README for architecture and feature details
+- Review the [README](README.md) and the user guides in [docs/](docs/) for feature details
 - Open a new issue for bugs or feature requests
-- Join discussions for questions and ideas
+- Use [Discussions](https://github.com/absent42/Aqara-Advanced-Lighting/discussions) for questions and ideas
 
 ## License
 
 By contributing, you agree that your contributions will be licensed under the same license as the project.
-
-## Recognition
-
-Contributors will be recognized in:
-- GitHub contributors list
-- Release notes (for significant contributions)
-- README credits section
 
 Thank you for contributing to Aqara Advanced Lighting!

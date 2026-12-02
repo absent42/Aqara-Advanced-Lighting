@@ -3,7 +3,7 @@
   "name": "Ocean Waves",
   "description": "Gentle flowing effect with blue and cyan colors that simulate peaceful ocean waves. Creates a calming atmosphere with slow, smooth transitions perfect for meditation or relaxation spaces.",
   "author": "example-contributor",
-  "device_types": ["t1m", "t1"],
+  "device_types": ["t1m"],
   "tested_on": ["T1M"],
   "icon": "mdi:waves",
   "preset_data": {

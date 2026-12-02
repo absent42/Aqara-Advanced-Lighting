@@ -3,7 +3,7 @@
   "name": "Your CCT Sequence Name",
   "description": "Describe what this sequence does. For example: simulates sunrise over 30 minutes, creates a reading-to-sleep transition, etc.",
   "author": "YourGitHubUsername",
-  "device_types": ["t2_bulb", "t1", "t1m", "t1_strip"],
+  "device_types": ["t2_bulb", "t2_cct", "t1m", "t1_strip"],
   "tested_on": ["T2 Bulb", "T1M CCT endpoint"],
   "icon": "mdi:temperature-kelvin",
   "preset_data": {

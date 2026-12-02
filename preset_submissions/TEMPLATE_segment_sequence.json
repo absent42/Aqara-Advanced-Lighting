@@ -3,7 +3,7 @@
   "name": "Your Segment Sequence Name",
   "description": "Describe the animation and visual effect. What does it look like in motion? What mood does it create?",
   "author": "YourGitHubUsername",
-  "device_types": ["t1", "t1m", "t1_strip"],
+  "device_types": ["t1m", "t1_strip"],
   "tested_on": ["T1M"],
   "icon": "mdi:animation-play",
   "preset_data": {
