@@ -3,7 +3,7 @@
   "name": "Your Effect Name",
   "description": "Detailed description of what this effect looks like and when to use it. Be specific about colors, patterns, and mood.",
   "author": "YourGitHubUsername",
-  "device_types": ["t2_bulb", "t1", "t1m", "t1_strip"],
+  "device_types": ["t2_bulb", "t1m", "t1_strip"],
   "tested_on": ["T1M", "T2 Bulb"],
   "icon": "mdi:lightbulb-on",
   "preset_data": {

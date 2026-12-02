@@ -90,11 +90,13 @@ Your preset should:
 Specify which device types your preset is designed for:
 - `t2_bulb` - Aqara T2 Bulb (RGB + CCT)
 - `t2_cct` - Aqara T2 Bulb (CCT only)
-- `t1m` - Aqara T1M (26 segments)
-- `t1m_white` - Aqara T1M (CCT only)
+- `t1m` - Aqara T1 (20 segments) and T1M (26 segments), RGB ring
+- `t1m_white` - Aqara T1 and T1M, white (CCT) light
 - `t1_strip` - Aqara T1 Strip (variable segments)
 - `generic_rgb` - Any RGB-capable light
 - `generic_cct` - Any CCT-capable light
+
+Older presets may use `t1`, a legacy alias for `t1m`. Use `t1m` in new submissions.
 
 ### Icons
 

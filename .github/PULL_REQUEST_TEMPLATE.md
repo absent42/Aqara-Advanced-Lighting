@@ -2,6 +2,8 @@
 
 **Pull requests must target the `dev` branch, not `main`.**
 
+**Each pull request should contain one feature or fix. Open separate pull requests for multiple additions.**
+
 ## Description
 
 <!-- Provide a clear and concise description of what this PR does -->
@@ -45,6 +47,9 @@ Fixes #
   - [ ] T1M (26 segment)
   - [ ] T1 Strip
   - [ ] T2 RGB/CCT bulb
+- [ ] Tested on Zigbee2MQTT
+- [ ] Tested on ZHA
+- [ ] New device support covers both Zigbee2MQTT and ZHA with feature parity (if applicable)
 
 ### Testing Steps
 
@@ -86,7 +91,7 @@ Fixes #
 
 - [ ] New tests added for new functionality
 - [ ] All existing tests pass
-- [ ] Test coverage is maintained or improved (>95%)
+- [ ] Test coverage is maintained or improved
 - [ ] Integration setup/unload tests updated if applicable
 
 ## Frontend Changes
@@ -95,8 +100,9 @@ Fixes #
 
 - [ ] This PR includes frontend changes
 - [ ] Frontend rebuilt after changes (`npm run build`)
+- [ ] Frontend tests pass (`npm test`)
 - [ ] Version in `frontend_src/package.json` updated if needed
-- [ ] Translations added to both `translations/en.json` AND `frontend_src/src/panel-translations.ts`
+- [ ] Panel strings added to `frontend_src/translations/panel.en.json`
 - [ ] No hardcoded strings in UI components
 - [ ] Tested in both light and dark themes
 - [ ] Browser console shows no errors
@@ -108,7 +114,7 @@ Fixes #
 - [ ] CHANGELOG.md updated with changes
 - [ ] `services.yaml` updated if services changed
 - [ ] `translations/en.json` updated if user-facing text changed
-- [ ] Code comments added for complex logic
+- [ ] Code comments are succinct, with no narratives
 
 ## Breaking Changes
 
@@ -167,7 +173,7 @@ By submitting this pull request, I confirm that my contribution is made under th
 
 Thank you for contributing to Aqara Advanced Lighting! Please ensure you have:
 
-1. Read the [Contributing Guidelines](CONTRIBUTING.md) (if available)
+1. Read the [Contributing Guidelines](https://github.com/absent42/Aqara-Advanced-Lighting/blob/dev/CONTRIBUTING.md)
 2. Tested your changes thoroughly with actual hardware if possible
 3. Updated all relevant documentation
 4. Followed Home Assistant and project coding standards
