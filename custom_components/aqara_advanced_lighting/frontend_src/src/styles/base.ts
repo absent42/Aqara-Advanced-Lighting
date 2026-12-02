@@ -9,7 +9,7 @@ export const baseStyles = css`
   :host {
     display: block;
     height: 100%;
-    background-color: var(--primary-background-color);
+    /* No background: HA 2026.11+ paints --ha-panel-background behind all panels */
     color: var(--primary-text-color);
     font-family: var(--ha-font-family-body, var(--paper-font-body1_-_font-family, Roboto, sans-serif));
     font-size: var(--ha-font-size-m, 14px);

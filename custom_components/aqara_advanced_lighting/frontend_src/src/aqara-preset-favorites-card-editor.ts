@@ -157,24 +157,27 @@ export class AqaraPresetFavoritesCardEditor extends LitElement {
           .value=${this._config.layout || 'grid'}
           @value-changed=${(e: CustomEvent) => this._updateConfig('layout', e.detail.value || undefined)}
         ></ha-selector>
-        <ha-formfield .label=${this._t.editor.show_names_label}>
+        <label class="switch-row">
           <ha-switch
             .checked=${this._config.show_names !== false}
             @change=${(e: Event) => this._updateConfig('show_names', (e.target as HTMLInputElement).checked ? undefined : false)}
           ></ha-switch>
-        </ha-formfield>
-        <ha-formfield .label=${this._t.editor.highlight_user_label}>
+          <span>${this._t.editor.show_names_label}</span>
+        </label>
+        <label class="switch-row">
           <ha-switch
             .checked=${this._config.highlight_user_presets !== false}
             @change=${(e: Event) => this._updateConfig('highlight_user_presets', (e.target as HTMLInputElement).checked ? undefined : false)}
           ></ha-switch>
-        </ha-formfield>
-        <ha-formfield .label=${this._t.editor.brightness_override_label}>
+          <span>${this._t.editor.highlight_user_label}</span>
+        </label>
+        <label class="switch-row">
           <ha-switch
             .checked=${this._config.brightness_override === true}
             @change=${(e: Event) => this._updateConfig('brightness_override', (e.target as HTMLInputElement).checked || undefined)}
           ></ha-switch>
-        </ha-formfield>
+          <span>${this._t.editor.brightness_override_label}</span>
+        </label>
         ${this._config.brightness_override
           ? html`
             <ha-selector
@@ -359,6 +362,13 @@ export class AqaraPresetFavoritesCardEditor extends LitElement {
       flex-direction: column;
       gap: 16px;
       padding: 16px;
+    }
+    .switch-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      color: var(--primary-text-color);
     }
     .curation-section {
       display: flex;

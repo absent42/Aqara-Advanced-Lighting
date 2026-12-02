@@ -950,24 +950,27 @@
           .value=${this._config.layout||"grid"}
           @value-changed=${e=>this._updateConfig("layout",e.detail.value||void 0)}
         ></ha-selector>
-        <ha-formfield .label=${this._t.editor.show_names_label}>
+        <label class="switch-row">
           <ha-switch
             .checked=${!1!==this._config.show_names}
             @change=${e=>this._updateConfig("show_names",!!e.target.checked&&void 0)}
           ></ha-switch>
-        </ha-formfield>
-        <ha-formfield .label=${this._t.editor.highlight_user_label}>
+          <span>${this._t.editor.show_names_label}</span>
+        </label>
+        <label class="switch-row">
           <ha-switch
             .checked=${!1!==this._config.highlight_user_presets}
             @change=${e=>this._updateConfig("highlight_user_presets",!!e.target.checked&&void 0)}
           ></ha-switch>
-        </ha-formfield>
-        <ha-formfield .label=${this._t.editor.brightness_override_label}>
+          <span>${this._t.editor.highlight_user_label}</span>
+        </label>
+        <label class="switch-row">
           <ha-switch
             .checked=${!0===this._config.brightness_override}
             @change=${e=>this._updateConfig("brightness_override",e.target.checked||void 0)}
           ></ha-switch>
-        </ha-formfield>
+          <span>${this._t.editor.brightness_override_label}</span>
+        </label>
         ${this._config.brightness_override?B`
             <ha-selector
               .hass=${this.hass}
@@ -1013,6 +1016,13 @@
       flex-direction: column;
       gap: 16px;
       padding: 16px;
+    }
+    .switch-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      color: var(--primary-text-color);
     }
     .curation-section {
       display: flex;
