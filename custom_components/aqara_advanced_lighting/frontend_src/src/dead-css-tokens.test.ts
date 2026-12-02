@@ -28,6 +28,8 @@ const DEAD_TOKENS = [
 // Elements Home Assistant's frontend no longer defines. An undefined element
 // renders as an empty inline box, so its content or label silently disappears.
 const DEAD_ELEMENTS = [
+  // Removed in HA 2025.4; use ha-spinner
+  'ha-circular-progress',
   // Removed in HA 2026.11; ha-switch and ha-checkbox label themselves, or
   // wrap the control in a <label>
   'ha-formfield',
