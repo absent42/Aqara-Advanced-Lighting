@@ -38,7 +38,7 @@ export class AqaraConfigTab extends LitElement {
   @property({ attribute: false }) supportedEntities: SupportedEntityMap = new Map();
   @property({ attribute: false }) translations!: Translations;
   @property({ attribute: false }) collapsed: Record<string, boolean> = {};
-  @property({ attribute: false }) includeAllLights = false;
+  @property({ attribute: false }) supportedLoaded = false;
   @property({ attribute: false }) z2mInstances: Z2MInstance[] = [];
   @property({ attribute: false }) softwareTransitionEntities: string[] = [];
   @property({ attribute: false }) entityAudioConfig: Record<string, EntityAudioConfig> = {};
@@ -77,7 +77,7 @@ export class AqaraConfigTab extends LitElement {
 
   private _getEntityDeviceType(entityId: string): string | null {
     if (!this.hass) return null;
-    return getEntityDeviceType(this.hass, entityId, this.supportedEntities, this.includeAllLights);
+    return getEntityDeviceType(this.hass, entityId, this.supportedEntities, this.supportedLoaded);
   }
 
   // --- Fire events to parent ---

@@ -5,16 +5,12 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers import (
-    area_registry as ar,
-    device_registry as dr,
-    entity_registry as er,
-)
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.target import TargetSelection
-from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.aqara_advanced_lighting.const import DOMAIN
 from custom_components.aqara_advanced_lighting.services._helpers import (
+    _resolve_target,
     _resolve_target_entity_ids,
 )
 from custom_components.aqara_advanced_lighting.services._schemas import (
@@ -27,38 +23,6 @@ from custom_components.aqara_advanced_lighting.services.dynamic_scene import (
 )
 
 EXCLUDE_SUPPORTED = "exclude" in TargetSelection.__slots__
-
-
-@pytest.fixture
-def lounge(hass: HomeAssistant) -> str:
-    """Register a lounge area with two lights and a switch, plus one light elsewhere.
-
-    light.lounge_lamp and switch.lounge_plug belong to a device in the lounge,
-    light.ceiling is assigned to the lounge directly, and light.hall has no area.
-    """
-    entry = MockConfigEntry(domain="test")
-    entry.add_to_hass(hass)
-    area = ar.async_get(hass).async_create("Lounge")
-    device = dr.async_get(hass).async_get_or_create(
-        config_entry_id=entry.entry_id, identifiers={("test", "lamp")}
-    )
-    dr.async_get(hass).async_update_device(device.id, area_id=area.id)
-    ent_reg = er.async_get(hass)
-    ent_reg.async_get_or_create(
-        "light", "test", "lamp", device_id=device.id, suggested_object_id="lounge_lamp"
-    )
-    ent_reg.async_get_or_create(
-        "switch", "test", "plug", device_id=device.id, suggested_object_id="lounge_plug"
-    )
-    ceiling = ent_reg.async_get_or_create(
-        "light", "test", "ceiling", suggested_object_id="ceiling"
-    )
-    ent_reg.async_update_entity(ceiling.entity_id, area_id=area.id)
-    ent_reg.async_get_or_create("light", "test", "hall", suggested_object_id="hall")
-    for entity_id in ("light.lounge_lamp", "light.ceiling", "light.hall"):
-        hass.states.async_set(entity_id, "on")
-    hass.states.async_set("switch.lounge_plug", "on")
-    return area.id
 
 
 class TestResolveTarget:
@@ -186,3 +150,47 @@ async def test_stop_dynamic_scene_without_target_stops_all() -> None:
     ):
         await handle_stop_dynamic_scene(hass, call)
     manager.stop_scene.assert_awaited_once_with(entity_ids=None, restore_override=None)
+
+
+class TestResolveTargetCore:
+    async def test_no_target(self, hass: HomeAssistant) -> None:
+        result = _resolve_target(hass, {})
+        assert result.has_target is False
+        assert result.entity_ids == []
+        assert result.missing == {}
+
+    async def test_lightless_target_does_not_raise(
+        self, hass: HomeAssistant, lounge: str
+    ) -> None:
+        result = _resolve_target(hass, {"area_id": [lounge]}, lambda _e: False)
+        assert result.has_target is True
+        assert result.entity_ids == []
+
+    async def test_missing_registry_ids_reported(self, hass: HomeAssistant) -> None:
+        result = _resolve_target(
+            hass,
+            {
+                "device_id": ["no_device"],
+                "area_id": ["no_area"],
+                "floor_id": ["no_floor"],
+                "label_id": ["no_label"],
+            },
+        )
+        assert result.missing == {
+            "device_id": ["no_device"],
+            "area_id": ["no_area"],
+            "floor_id": ["no_floor"],
+            "label_id": ["no_label"],
+        }
+
+    async def test_direct_group_kept_when_not_expanding(
+        self, hass: HomeAssistant
+    ) -> None:
+        hass.states.async_set("light.a", "on")
+        hass.states.async_set("light.b", "on")
+        hass.states.async_set("light.group", "on", {"entity_id": ["light.a", "light.b"]})
+        data = {"entity_id": ["light.group"]}
+        assert _resolve_target(hass, data, expand_direct_groups=False).entity_ids == [
+            "light.group"
+        ]
+        assert _resolve_target(hass, data).entity_ids == ["light.a", "light.b"]

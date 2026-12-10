@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 import logging
 from typing import Any
 
@@ -285,28 +286,35 @@ def _has_target(data: Mapping[str, Any]) -> bool:
     """Return whether service call data names any entity, device, area, floor or label."""
     return TargetSelection(data).has_any_target
 
-def _resolve_target_entity_ids(
+EXCLUDE_SUPPORTED = "exclude" in TargetSelection.__slots__
+
+
+@dataclass
+class TargetResolution:
+    """Lights a target reaches, plus registry IDs it names that do not exist."""
+
+    has_target: bool
+    entity_ids: list[str] = field(default_factory=list)
+    missing: dict[str, list[str]] = field(default_factory=dict)
+
+
+def _resolve_target(
     hass: HomeAssistant,
     data: Mapping[str, Any],
     indirect_filter: Callable[[str], bool] | None = None,
-) -> list[str]:
-    """Resolve a service call target to individual light entity IDs.
+    expand_direct_groups: bool = True,
+) -> TargetResolution:
+    """Resolve a target to light entity IDs without raising.
 
-    Entities named in entity_id keep their order and are left to the caller
-    to validate. Lights reached through a device, area, floor or label follow
-    in sorted order, keeping only those indirect_filter accepts. The exclude
-    block is applied on cores that support it. Light groups are expanded.
-
-    Raises:
-        ServiceValidationError: If the call has no target, or it resolves to
-            no lights
+    Entities named in entity_id keep their order. Unknown ones are kept for
+    later validation. Lights reached through a device, area, floor or label
+    follow in sorted order, keeping only those indirect_filter accepts. The
+    exclude block is applied on cores that support it. Light groups are
+    expanded, except directly named groups when expand_direct_groups is False.
     """
     selection = TargetSelection(data)
     if not selection.has_any_target:
-        raise ServiceValidationError(
-            translation_domain=DOMAIN,
-            translation_key="no_target",
-        )
+        return TargetResolution(has_target=False)
 
     selected = async_extract_referenced_entity_ids(hass, selection, expand_group=False)
     direct = [
@@ -320,7 +328,10 @@ def _resolve_target_entity_ids(
         if entity_id.startswith("light.") and entity_id not in selected.referenced
     )
 
-    resolved = _resolve_entity_ids(hass, direct)
+    if expand_direct_groups:
+        resolved = _resolve_entity_ids(hass, direct)
+    else:
+        resolved = list(dict.fromkeys(direct))
     seen = set(resolved)
     for entity_id in _resolve_entity_ids(hass, indirect):
         if entity_id in seen:
@@ -330,12 +341,42 @@ def _resolve_target_entity_ids(
         seen.add(entity_id)
         resolved.append(entity_id)
 
-    if not resolved:
+    missing = {
+        key: sorted(ids)
+        for key, ids in (
+            ("device_id", selected.missing_devices),
+            ("area_id", selected.missing_areas),
+            ("floor_id", selected.missing_floors),
+            ("label_id", selected.missing_labels),
+        )
+        if ids
+    }
+    return TargetResolution(has_target=True, entity_ids=resolved, missing=missing)
+
+
+def _resolve_target_entity_ids(
+    hass: HomeAssistant,
+    data: Mapping[str, Any],
+    indirect_filter: Callable[[str], bool] | None = None,
+) -> list[str]:
+    """Resolve a service call target to individual light entity IDs.
+
+    Raises:
+        ServiceValidationError: If the call has no target, or it resolves to
+            no lights
+    """
+    resolution = _resolve_target(hass, data, indirect_filter)
+    if not resolution.has_target:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="no_target",
+        )
+    if not resolution.entity_ids:
         raise ServiceValidationError(
             translation_domain=DOMAIN,
             translation_key="no_target_lights",
         )
-    return resolved
+    return resolution.entity_ids
 
 def _aqara_entity_filter(
     hass: HomeAssistant, model_check: Callable[[str], bool] | None = None

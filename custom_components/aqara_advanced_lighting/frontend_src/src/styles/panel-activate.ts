@@ -24,6 +24,45 @@ export const activateStyles = css`
     width: 100%;
   }
 
+  .target-selector ha-target-picker {
+    display: block;
+    width: 100%;
+  }
+
+  .target-warning {
+    color: var(--warning-color);
+    font-size: var(--ha-font-size-s, 12px);
+    margin-top: var(--ha-space-2, 8px);
+    display: flex;
+    align-items: center;
+    gap: var(--ha-space-2, 8px);
+  }
+
+  .target-summary {
+    margin-top: var(--ha-space-2, 8px);
+    font-size: var(--ha-font-size-s, 12px);
+    color: var(--secondary-text-color);
+  }
+
+  .target-summary summary {
+    cursor: pointer;
+  }
+
+  .target-warning-action {
+    background: none;
+    border: none;
+    padding: 0;
+    color: var(--primary-color);
+    cursor: pointer;
+    font: inherit;
+    text-decoration: underline;
+  }
+
+  .tile-more {
+    font-size: var(--ha-font-size-s, 12px);
+    color: var(--secondary-text-color);
+  }
+
   .include-all-lights-toggle {
     display: flex;
     justify-content: flex-end;

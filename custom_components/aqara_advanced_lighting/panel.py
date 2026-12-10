@@ -1,6 +1,7 @@
 """Panel registration and data endpoints for Aqara Advanced Lighting."""
 
 import asyncio
+from collections.abc import Mapping
 from datetime import datetime
 import ipaddress
 import json
@@ -84,6 +85,12 @@ from .presets import (
     SEGMENT_PATTERN_PRESETS,
     SEGMENT_SEQUENCE_PRESETS,
 )
+from .target_resolution import (
+    TargetValidationError,
+    resolve_for_display,
+    validate_preferences_target,
+    validate_target,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -150,6 +157,7 @@ async def async_register_panel(hass: HomeAssistant) -> None:
     # Register favorites endpoints
     hass.http.register_view(FavoritesView)
     hass.http.register_view(FavoriteView)
+    hass.http.register_view(ResolveTargetView)
 
     # Register user presets endpoints
     hass.http.register_view(UserPresetsView)
@@ -505,6 +513,45 @@ def _get_favorites_store(hass: HomeAssistant) -> FavoritesStore | None:
         return None
     return hass.data[DOMAIN].get(DATA_FAVORITES_STORE)
 
+
+def _entity_list_error(entities: Any) -> str | None:
+    """Return an error message for an invalid legacy entities list."""
+    if not entities or not isinstance(entities, list):
+        return "entities list is required"
+    if len(entities) > 250:
+        return "entities list exceeds 250 items"
+    if not all(isinstance(entity, str) and entity for entity in entities):
+        return "Each entity must be a non-empty string"
+    return None
+
+
+def _legacy_entities_target(entities: Any) -> dict[str, Any]:
+    """Validate a legacy entities list and return it as an entity_id target."""
+    if error := _entity_list_error(entities):
+        raise TargetValidationError("invalid_target", error)
+    return validate_target({"entity_id": entities})
+
+
+def _error_response(code: str, message: str) -> web.Response:
+    """Return a 400 response carrying a machine-readable error code."""
+    return web.json_response({"error": code, "message": message}, status=400)
+
+
+def _target_error_response(err: TargetValidationError) -> web.Response:
+    """Return a 400 response carrying a machine-readable target error code."""
+    return _error_response(err.code, err.message)
+
+
+def _with_fresh_entities(
+    hass: HomeAssistant, favorite: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Return the favorite with entities resolved from its target now."""
+    return {
+        **favorite,
+        "entities": resolve_for_display(hass, favorite["target"]).entity_ids,
+    }
+
+
 class FavoritesView(HomeAssistantView):
     """View to manage user favorites (list and create)."""
 
@@ -524,7 +571,10 @@ class FavoritesView(HomeAssistantView):
         if not favorites_store:
             return web.Response(status=503, text="Favorites store not initialized")
 
-        favorites = favorites_store.get_favorites(user.id)
+        favorites = [
+            _with_fresh_entities(hass, f)
+            for f in favorites_store.get_favorites(user.id)
+        ]
         return web.json_response({"favorites": favorites})
 
     async def post(self, request: web.Request) -> web.Response:
@@ -542,28 +592,29 @@ class FavoritesView(HomeAssistantView):
         try:
             data = await request.json()
         except ValueError:
-            return web.Response(status=400, text="Invalid JSON")
-
-        entities = data.get("entities")
-        if not entities or not isinstance(entities, list):
-            return web.Response(status=400, text="entities list is required")
-
-        if len(entities) > 250:
-            return web.Response(status=400, text="entities list exceeds 250 items")
-        for entity in entities:
-            if not isinstance(entity, str) or not entity:
-                return web.Response(
-                    status=400, text="Each entity must be a non-empty string"
-                )
+            return _error_response("invalid_target", "Invalid JSON")
+        if not isinstance(data, dict):
+            return _error_response("invalid_target", "Body must be an object")
 
         name = data.get("name")  # Optional custom name
         if name is not None and (not isinstance(name, str) or len(name) > 200):
-            return web.Response(
-                status=400, text="name must be a string of 200 characters or fewer"
+            return _error_response(
+                "invalid_name", "name must be a string of 200 characters or fewer"
             )
 
-        favorite = await favorites_store.add_favorite(user.id, entities, name)
-        return web.json_response({"favorite": favorite}, status=201)
+        try:
+            if (raw_target := data.get("target")) is not None:
+                target = validate_target(raw_target, require_target=True)
+            else:
+                target = _legacy_entities_target(data.get("entities"))
+        except TargetValidationError as err:
+            return _target_error_response(err)
+        entities = resolve_for_display(hass, target).entity_ids
+
+        favorite = await favorites_store.add_favorite(user.id, entities, name, target=target)
+        return web.json_response(
+            {"favorite": {**favorite, "entities": entities}}, status=201
+        )
 
 class FavoriteView(HomeAssistantView):
     """View to manage a single favorite (update and delete)."""
@@ -587,19 +638,36 @@ class FavoriteView(HomeAssistantView):
         try:
             data = await request.json()
         except ValueError:
-            return web.Response(status=400, text="Invalid JSON")
+            return _error_response("invalid_target", "Invalid JSON")
+        if not isinstance(data, dict):
+            return _error_response("invalid_target", "Body must be an object")
 
         name = data.get("name")
-        entities = data.get("entities")
+        if name is not None and (not isinstance(name, str) or len(name) > 200):
+            return _error_response(
+                "invalid_name", "name must be a string of 200 characters or fewer"
+            )
+        target = None
+        entities = None
+        # Null target or entities counts as absent, as in POST
+        try:
+            if data.get("target") is not None:
+                target = validate_target(data["target"], require_target=True)
+            elif data.get("entities") is not None:
+                target = _legacy_entities_target(data["entities"])
+        except TargetValidationError as err:
+            return _target_error_response(err)
+        if target is not None:
+            entities = resolve_for_display(hass, target).entity_ids
 
         favorite = await favorites_store.update_favorite(
-            user.id, favorite_id, name=name, entities=entities
+            user.id, favorite_id, name=name, entities=entities, target=target
         )
 
         if not favorite:
             return web.Response(status=404, text="Favorite not found")
 
-        return web.json_response({"favorite": favorite})
+        return web.json_response({"favorite": _with_fresh_entities(hass, favorite)})
 
     async def delete(self, request: web.Request, favorite_id: str) -> web.Response:
         """Delete a favorite for the current user."""
@@ -619,6 +687,35 @@ class FavoriteView(HomeAssistantView):
             return web.Response(status=404, text="Favorite not found")
 
         return web.Response(status=204)
+
+
+class ResolveTargetView(HomeAssistantView):
+    """Resolve a target to the lights it currently reaches."""
+
+    url = f"/api/{DOMAIN}/resolve_target"
+    name = f"api:{DOMAIN}:resolve_target"
+    requires_auth = True
+
+    async def post(self, request: web.Request) -> web.Response:
+        """Resolve the posted target."""
+        hass = request.app["hass"]
+        if not request["hass_user"]:
+            return web.Response(status=401, text="Unauthorized")
+        try:
+            data = await request.json()
+        except ValueError:
+            return _error_response("invalid_target", "Invalid JSON")
+        if not isinstance(data, dict):
+            return _error_response("invalid_target", "Body must be an object")
+        try:
+            target = validate_target(data.get("target"))
+        except TargetValidationError as err:
+            return _target_error_response(err)
+        resolution = resolve_for_display(hass, target)
+        return web.json_response(
+            {"entity_ids": resolution.entity_ids, "missing": resolution.missing}
+        )
+
 
 class UserPresetsView(HomeAssistantView):
     """View to list and create user presets."""
@@ -940,6 +1037,7 @@ class UserPreferencesView(HomeAssistantView):
         effect_audio_override_brightness_enabled = _UNSET
         effect_audio_override_silence_behavior = _UNSET
         selected_entities = None
+        selected_target = None
         active_favorite_id = _UNSET
 
         if "color_history" in data:
@@ -1174,6 +1272,12 @@ class UserPreferencesView(HomeAssistantView):
                 )
             selected_entities = value
 
+        if "selected_target" in data:
+            try:
+                selected_target = validate_preferences_target(data["selected_target"])
+            except TargetValidationError as err:
+                return _target_error_response(err)
+
         if "active_favorite_id" in data:
             value = data["active_favorite_id"]
             if value is not None and not isinstance(value, str):
@@ -1214,6 +1318,7 @@ class UserPreferencesView(HomeAssistantView):
             and effect_audio_override_brightness_enabled is _UNSET
             and effect_audio_override_silence_behavior is _UNSET
             and selected_entities is None
+            and selected_target is None
             and active_favorite_id is _UNSET
         ):
             # Nothing to update, return current preferences
@@ -1252,6 +1357,7 @@ class UserPreferencesView(HomeAssistantView):
             effect_audio_override_brightness_enabled=effect_audio_override_brightness_enabled,
             effect_audio_override_silence_behavior=effect_audio_override_silence_behavior,
             selected_entities=selected_entities,
+            selected_target=selected_target,
             active_favorite_id=active_favorite_id,
         )
         return web.json_response(preferences)

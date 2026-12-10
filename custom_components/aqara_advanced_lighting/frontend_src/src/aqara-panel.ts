@@ -1,4 +1,4 @@
-import { LitElement, html, PropertyValues } from 'lit';
+import { LitElement, html, nothing, PropertyValues, TemplateResult } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { ref, createRef, Ref } from 'lit/directives/ref.js';
 import {
@@ -10,7 +10,10 @@ import { localize } from './editor-constants';
 import { PreferencesController } from './preferences-controller';
 import './running-operations';
 import './config-tab';
-import { getEntityFriendlyName, getEntityIcon, getEntityState, getEntityColor, hasRGBColorMode, hasCCTColorMode, getEntityDeviceType } from './entity-utils';
+import { getEntityFriendlyName, getEntityIcon, getEntityState, getEntityColor, hasRGBColorMode, hasCCTColorMode, getEntityDeviceType, makeTargetPickerFilters, type TargetPickerFilters } from './entity-utils';
+import type { TargetResolverState, ResolveReason } from './target-resolver';
+import { TargetBinding, selectionEffects } from './target-binding';
+import { defaultFavoriteName, directEntityIds, hasAnyTarget, normalizeTarget, singleNamedTarget, targetServiceFields } from './light-target';
 import { builtinEffectToUser, builtinPatternToUser, builtinCCTToUser, builtinSegmentSequenceToUser, builtinDynamicSceneToUser, userPresetToDuplicate } from './preset-duplicate';
 import {
   renderEffectThumbnail,
@@ -27,6 +30,7 @@ import {
   getPresets,
   getUserPresets,
   getSupportedEntities,
+  resolveTarget,
 } from './data-client/aqara-api';
 import {
   AudioModeEntry,
@@ -62,6 +66,7 @@ import {
   RunningOperation,
   RunningOperationsResponse,
   EntityAudioConfig,
+  LightTarget,
 } from './types';
 import './effect-editor';
 import './pattern-editor';
@@ -69,6 +74,11 @@ import './cct-sequence-editor';
 import './segment-sequence-editor';
 import './dynamic-scene-editor';
 import './color-history-swatches';
+
+// Stable reference: a new array each render makes ha-target-picker re-resolve
+// exclusions, which calls the backend when the target has an exclude.
+const LIGHT_DOMAINS = ['light'];
+const MAX_TILE_CARDS = 12;
 
 // HA tile card custom element interface (created via document.createElement)
 type HaTileCard = HTMLElement & {
@@ -85,8 +95,22 @@ export class AqaraPanel extends LitElement {
   @state() private _loading = true;
   @state() private _error?: string;
   private _prefs = new PreferencesController(this);
+  private _targets = new TargetBinding(this, {
+    fetch: (target) => (this.hass ? resolveTarget(this.hass, target) : Promise.reject(new Error('hass not ready'))),
+    getTarget: () => this._prefs.state.selectedTarget,
+    onResolved: (state, reason) => this._handleTargetResolved(state, reason),
+    onRegistryChanged: () => { void this._loadFavorites(); },
+    pickerElement: 'ha-target-picker',
+  });
+  @state() private _targetStateReady = false;
+  private _prefsLoaded = false;
+  private _pickerFiltersMemo?: { key: unknown[]; filters: TargetPickerFilters };
   @state() private _hasIncompatibleLights = false;
   @state() private _favorites: Favorite[] = [];
+  // Bumped around favorite mutations so an older GET cannot overwrite them
+  private _favoritesGen = 0;
+  // Set while a rename PUT is pending so the blur after Enter does not resend
+  private _renameInFlight = false;
   @state() private _renamingFavoriteId: string | null = null;
   @state() private _renamingFavoriteName = '';
   @state() private _favoriteEditModeId: string | null = null;
@@ -106,6 +130,7 @@ export class AqaraPanel extends LitElement {
   @state() private _backendVersion?: string;
   @state() private _frontendVersion = '__FRONTEND_VERSION__';
   @state() private _supportedEntities: Map<string, { device_type: string; model_id: string; z2m_friendly_name: string; ieee_address?: string; segment_count?: number; is_group?: boolean; member_count?: number }> = new Map();
+  @state() private _supportedEntitiesLoaded = false;
   @state() private _deviceZones: Map<string, Array<{ name: string; segments: string }>> = new Map();
   @state() private _z2mInstances: Array<{
     entry_id: string;
@@ -151,7 +176,10 @@ export class AqaraPanel extends LitElement {
     this._loadPresets();
     this._loadFavorites();
     this._loadUserPresets();
-    this._prefs.load(this.hass);
+    void this._prefs.load(this.hass).then(() => {
+      this._prefsLoaded = true;
+      this._targets.resolveIfTargetChanged('load');
+    });
     this._loadBackendVersion().then(() => {
       // Only load entities after version check — if setup isn't complete yet,
       // _checkSetupStatus polling will call _loadSupportedEntities when ready.
@@ -211,6 +239,10 @@ export class AqaraPanel extends LitElement {
       this._cleanStaleFavoriteRefs();
       this._rebuildPresetLookup();
     }
+
+    if (changedProps.has('hass')) this._targets.hassChanged(this.hass);
+    // A reconnect clears the binding's last request, so this resolves again
+    if (this._prefsLoaded) this._targets.resolveIfTargetChanged('load');
   }
 
   private _presetLookup = new Map<string, { name: string; icon: string | null }>();
@@ -287,7 +319,10 @@ export class AqaraPanel extends LitElement {
       this._loadPresets();
       this._loadFavorites();
       this._loadUserPresets();
-      this._prefs.load(this.hass);
+      void this._prefs.load(this.hass).then(() => {
+        this._prefsLoaded = true;
+        this._targets.resolveIfTargetChanged('load');
+      });
       this._loadSupportedEntities();
     }
 
@@ -320,8 +355,10 @@ export class AqaraPanel extends LitElement {
     // Wait for hui-tile-card to be defined
     await customElements.whenDefined('hui-tile-card');
 
+    const visible = this._prefs.state.selectedEntities.slice(0, MAX_TILE_CARDS);
+
     // Track which entities are currently selected
-    const selectedSet = new Set(this._prefs.state.selectedEntities);
+    const selectedSet = new Set(visible);
 
     // Remove cards for entities that are no longer selected or orphaned
     for (const [entityId, card] of this._tileCards.entries()) {
@@ -334,7 +371,7 @@ export class AqaraPanel extends LitElement {
     }
 
     // Create or update cards for each selected entity
-    for (const entityId of this._prefs.state.selectedEntities) {
+    for (const entityId of visible) {
       let card = this._tileCards.get(entityId);
 
       // Check if card exists and is attached to the current container
@@ -357,6 +394,12 @@ export class AqaraPanel extends LitElement {
         console.warn('Failed to configure tile card for', entityId, ':', e);
       }
     }
+
+    // Match resolved order; nodes move only when out of order
+    const ordered = visible.map((id) => this._tileCards.get(id)!);
+    if (ordered.some((card, i) => container.children[i] !== card)) {
+      for (const card of ordered) container.appendChild(card);
+    }
   }
 
   private async _loadPresets(): Promise<void> {
@@ -373,8 +416,10 @@ export class AqaraPanel extends LitElement {
   private async _loadFavorites(): Promise<void> {
     if (!this.hass) return;
 
+    const gen = this._favoritesGen;
     try {
       const data = await this.hass.callApi<{ favorites: Favorite[] }>('GET', 'aqara_advanced_lighting/favorites');
+      if (gen !== this._favoritesGen) return;
       this._favorites = data.favorites || [];
     } catch (err) {
       console.warn('Failed to load favorites:', err);
@@ -607,6 +652,7 @@ export class AqaraPanel extends LitElement {
       }
 
       this._supportedEntities = entityMap;
+      this._supportedEntitiesLoaded = true;
 
       // Load zone data for resolved zone lookup (editors need this)
       if (this._prefs.state.selectedEntities.length > 0) {
@@ -1004,33 +1050,55 @@ export class AqaraPanel extends LitElement {
     }
   }
 
+  private _defaultFavoriteName(target: LightTarget): string {
+    const { resolving, error, entityIds } = this._targets.state;
+    const count = !resolving && !error ? entityIds.length : this._prefs.state.selectedEntities.length;
+    return defaultFavoriteName(target, count, {
+      entityName: (id) => this._getEntityFriendlyName(id),
+      areaName: (id) => this.hass?.areas?.[id]?.name,
+      floorName: (id) => this.hass?.floors?.[id]?.name,
+      countLabel: (n) => this._localize('target.lights_count', { count: n.toString() }),
+    });
+  }
+
   private async _addFavorite(): Promise<void> {
-    if (!this._prefs.state.selectedEntities.length || !this.hass) return;
+    const target = this._prefs.state.selectedTarget;
+    if (!hasAnyTarget(target) || !this.hass) return;
 
-    const firstEntity = this._prefs.state.selectedEntities[0];
-    const autoName = this._prefs.state.selectedEntities.length === 1 && firstEntity
-      ? this._getEntityFriendlyName(firstEntity)
-      : this._localize('target.lights_count', { count: this._prefs.state.selectedEntities.length.toString() });
-
+    this._favoritesGen++;
     try {
       const data = await this.hass.callApi<{ favorite: Favorite }>('POST', 'aqara_advanced_lighting/favorites', {
-        entities: this._prefs.state.selectedEntities,
-        name: autoName,
+        target,
+        name: this._defaultFavoriteName(target),
       });
       this._favorites = [...this._favorites, data.favorite];
     } catch (err) {
       console.error('Failed to add favorite:', err);
+      this._showToast(this._favoriteErrorMessage(err));
+    } finally {
+      this._favoritesGen++;
     }
+  }
+
+  /** Localized toast text for a favorites API error code. */
+  private _favoriteErrorMessage(err: unknown): string {
+    const code = (err as { body?: { error?: unknown } } | null)?.body?.error;
+    if (code === 'exclude_unsupported') return this._localize('target.warning_exclude_unsupported');
+    if (code === 'invalid_name') return this._localize('target.favorite_name_invalid');
+    return this._localize('target.favorite_save_error');
   }
 
   private async _removeFavorite(favoriteId: string): Promise<void> {
     if (!this.hass) return;
 
+    this._favoritesGen++;
     try {
       await this.hass.callApi('DELETE', `aqara_advanced_lighting/favorites/${favoriteId}`);
       this._favorites = this._favorites.filter((f) => f.id !== favoriteId);
     } catch (err) {
       console.error('Failed to remove favorite:', err);
+    } finally {
+      this._favoritesGen++;
     }
   }
 
@@ -1063,22 +1131,30 @@ export class AqaraPanel extends LitElement {
   }
 
   private async _saveRenameFavorite(): Promise<void> {
+    if (this._renameInFlight) return;
     if (!this.hass || !this._renamingFavoriteId || !this._renamingFavoriteName.trim()) {
       this._cancelRenameFavorite();
       return;
     }
 
+    const favoriteId = this._renamingFavoriteId;
+    this._renameInFlight = true;
+    this._favoritesGen++;
     try {
       const data = await this.hass.callApi<{ favorite: Favorite }>(
         'PUT',
-        `aqara_advanced_lighting/favorites/${this._renamingFavoriteId}`,
+        `aqara_advanced_lighting/favorites/${favoriteId}`,
         { name: this._renamingFavoriteName.trim() },
       );
       this._favorites = this._favorites.map((f) =>
-        f.id === this._renamingFavoriteId ? data.favorite : f,
+        f.id === favoriteId ? data.favorite : f,
       );
     } catch (err) {
       console.error('Failed to rename favorite:', err);
+      this._showToast(this._favoriteErrorMessage(err));
+    } finally {
+      this._renameInFlight = false;
+      this._favoritesGen++;
     }
 
     this._cancelRenameFavorite();
@@ -1152,13 +1228,10 @@ export class AqaraPanel extends LitElement {
   }
 
   private _selectFavorite(favorite: Favorite): void {
-    this._prefs.update({
-      selectedEntities: [...favorite.entities],
-      activeFavoriteId: favorite.id,
-    }, this.hass);
+    const target = normalizeTarget(favorite.target ?? favorite.entities);
+    this._prefs.update({ selectedTarget: target, activeFavoriteId: favorite.id }, this.hass);
     this._favoriteEditModeId = null;
-    // Load zone data for resolved zone lookup
-    this._loadZonesForSelectedDevices();
+    this._targets.resolve('favorite');
   }
 
   private _getEntityFriendlyName(entityId: string): string {
@@ -1189,12 +1262,14 @@ export class AqaraPanel extends LitElement {
 
     const deviceTypes = new Set<string>();
     let hasIncompatible = false;
+    const direct = new Set(directEntityIds(this._prefs.state.selectedTarget));
 
     for (const entityId of this._prefs.state.selectedEntities) {
       const dt = this._getEntityDeviceType(entityId);
       if (dt) {
         deviceTypes.add(dt);
-      } else {
+      } else if (direct.has(entityId)) {
+        // Only directly picked lights count as incompatible
         hasIncompatible = true;
       }
     }
@@ -1345,13 +1420,13 @@ export class AqaraPanel extends LitElement {
   /**
    * Resolve the device type for a single entity.
    *
-   * Uses the backend supported-entities API (authoritative), then the
-   * "include all lights" generic classification, then a legacy
-   * effect_list fallback for Z2M entities.
+   * Uses the backend supported-entities API (authoritative). Once that list
+   * has loaded, other lights are classified as generic by color mode;
+   * before then, a legacy effect_list fallback is used.
    */
   private _getEntityDeviceType(entityId: string): string | null {
     if (!this.hass) return null;
-    return getEntityDeviceType(this.hass, entityId, this._supportedEntities, this._prefs.state.includeAllLights);
+    return getEntityDeviceType(this.hass, entityId, this._supportedEntities, this._supportedEntitiesLoaded);
   }
 
   private _isEffectsCompatible(): boolean { return this._getEffectsCompatibleEntities().length > 0; }
@@ -1415,40 +1490,122 @@ export class AqaraPanel extends LitElement {
     };
   }
 
-  private _handleEntityChanged(e: CustomEvent): void {
-    const value = e.detail.value;
-    if (!value) {
-      this._prefs.update({ selectedEntities: [], activeFavoriteId: null }, this.hass);
-      return;
+  private _handleTargetChanged(e: CustomEvent): void {
+    const target = normalizeTarget(e.detail.value);
+    this._prefs.update({ selectedTarget: target, activeFavoriteId: null }, this.hass);
+    this._targets.resolve('picker');
+  }
+
+  private _handleTargetResolved(state: TargetResolverState, reason: ResolveReason): void {
+    this._targetStateReady = true;
+    const effects = selectionEffects(state, reason, this._prefs.state.selectedEntities);
+    if (effects.updateEntities) {
+      this._prefs.update({ selectedEntities: state.entityIds }, this.hass);
+      this._loadZonesForSelectedDevices();
     }
+    if (effects.clearDrafts) this._clearEditorDraft();
+  }
 
-    // Entity selector with multiple: true returns string[] directly
-    const entities = Array.isArray(value) ? value : [value];
-
-    // Clear active favorite when manually changing selection
-    this._prefs.update({ selectedEntities: entities, activeFavoriteId: null }, this.hass);
-
-    // Clear editor drafts so device type auto-set reflects the new selection
-    // (drafts set _hasUserInteraction=true which blocks auto-set)
-    this._clearEditorDraft();
-
-    // Load zone data for resolved zone lookup
-    this._loadZonesForSelectedDevices();
+  private _clearTargetExclusions(): void {
+    const rest: LightTarget = { ...this._prefs.state.selectedTarget };
+    delete rest.exclude;
+    this._prefs.update({ selectedTarget: rest, activeFavoriteId: null }, this.hass);
+    this._targets.resolve('picker');
   }
 
   private _handleIncludeAllLightsToggle(e: Event): void {
     const checked = (e.target as HTMLInputElement).checked;
     this._prefs.update({ includeAllLights: checked }, this.hass);
+  }
 
-    // When toggling off, filter out non-Aqara lights from current selection
-    if (!checked) {
-      const supportedEntityIds = new Set(this._supportedEntities.keys());
-      const filtered = this._prefs.state.selectedEntities.filter(id => supportedEntityIds.has(id));
-      if (filtered.length !== this._prefs.state.selectedEntities.length) {
-        this._prefs.state.selectedEntities = filtered;
-        this.requestUpdate();
-      }
+  private _getPickerFilters(): TargetPickerFilters {
+    const key = [this.hass?.entities, this._supportedEntities, this._supportedEntitiesLoaded, this._prefs.state.includeAllLights];
+    const memo = this._pickerFiltersMemo;
+    if (memo && memo.key.every((v, i) => v === key[i])) return memo.filters;
+    const filters = this.hass
+      ? makeTargetPickerFilters(this.hass, this._supportedEntities, this._supportedEntitiesLoaded, this._prefs.state.includeAllLights)
+      : {};
+    this._pickerFiltersMemo = { key, filters };
+    return filters;
+  }
+
+  private _missingTargetNames(missing: Record<string, string[]>): string[] {
+    const names: string[] = [...(missing.entity_id ?? [])];
+    for (const id of missing.device_id ?? []) {
+      const device = this.hass?.devices?.[id];
+      names.push(device?.name_by_user || device?.name || id);
     }
+    for (const id of missing.area_id ?? []) names.push(this.hass?.areas?.[id]?.name || id);
+    for (const id of missing.floor_id ?? []) names.push(this.hass?.floors?.[id]?.name || id);
+    names.push(...(missing.label_id ?? []));
+    return names;
+  }
+
+  private _renderTargetPicker(): TemplateResult {
+    if (!this._targets.pickerReady) {
+      // ha-selector loads ha-target-picker in willUpdate, which only runs while connected
+      return html`
+        <ha-selector style="display: none" .hass=${this.hass}
+          .selector=${{ target: { entity: { domain: 'light' } } }}></ha-selector>
+        <ha-spinner size="small"></ha-spinner>
+      `;
+    }
+    const filters = this._getPickerFilters();
+    return html`
+      <ha-target-picker
+        .hass=${this.hass}
+        .value=${this._prefs.state.selectedTarget}
+        .includeDomains=${LIGHT_DOMAINS}
+        .entityFilter=${filters.entityFilter}
+        .deviceFilter=${filters.deviceFilter}
+        allow-exclude
+        @value-changed=${this._handleTargetChanged}
+      ></ha-target-picker>
+    `;
+  }
+
+  private _renderTargetSummary(): TemplateResult | typeof nothing {
+    if (!hasAnyTarget(this._prefs.state.selectedTarget) || !this._targetStateReady) return nothing;
+    const { entityIds, missing, error, resolving } = this._targets.state;
+    // A failed or pending resolve shows the last known lights
+    const shownIds = error || resolving ? this._prefs.state.selectedEntities : entityIds;
+    const names = shownIds.map((id) => this._getEntityFriendlyName(id));
+    const shortNames = names.slice(0, 5).join(', ') + (names.length > 5 ? ', ...' : '');
+    const summaryKey = shownIds.length === 1 ? 'target.summary_single' : 'target.summary';
+    // Hidden while resolving so the previous target's warnings do not linger
+    const warnings = resolving ? nothing : this._renderTargetWarnings(error, missing, entityIds.length);
+    return html`
+      ${warnings}
+      ${shownIds.length
+        ? html`<details class="target-summary">
+            <summary>${this._localize(summaryKey, { count: shownIds.length.toString(), names: shortNames })}</summary>
+            <div>${names.join(', ')}</div>
+          </details>`
+        : nothing}
+    `;
+  }
+
+  /** Renders the resolve error, missing-target and no-lights warnings. */
+  private _renderTargetWarnings(
+    error: TargetResolverState['error'],
+    missing: Record<string, string[]>,
+    lightCount: number,
+  ): TemplateResult {
+    const missingNames = this._missingTargetNames(missing);
+    return html`
+      ${error === 'exclude_unsupported'
+        ? html`<div class="target-warning">${this._localize('target.warning_exclude_unsupported')}
+            <button class="target-warning-action" @click=${this._clearTargetExclusions}>${this._localize('target.clear_exclusions')}</button></div>`
+        : error
+          ? html`<div class="target-warning">${this._localize('target.warning_resolve_failed')}</div>`
+          : nothing}
+      ${missingNames.length
+        ? html`<div class="target-warning">${this._localize('target.warning_missing', { names: missingNames.join(', ') })}</div>`
+        : nothing}
+      ${!error && lightCount === 0
+        ? html`<div class="target-warning">${this._localize('target.warning_no_lights')}</div>`
+        : nothing}
+    `;
   }
 
   private _handleBrightnessChange(e: CustomEvent): void {
@@ -1646,10 +1803,10 @@ export class AqaraPanel extends LitElement {
   }
 
   private async _activateDynamicEffect(preset: DynamicEffectPreset): Promise<void> {
-    if (!this._prefs.state.selectedEntities.length) return;
+    if (!hasAnyTarget(this._prefs.state.selectedTarget)) return;
 
     const serviceData: Record<string, unknown> = {
-      entity_id: this._prefs.state.selectedEntities,
+      ...targetServiceFields(this._prefs.state.selectedTarget),
       preset: preset.id,
       turn_on: true,
       sync: true,
@@ -1688,10 +1845,10 @@ export class AqaraPanel extends LitElement {
   }
 
   private async _activateSegmentPattern(preset: SegmentPatternPreset): Promise<void> {
-    if (!this._prefs.state.selectedEntities.length) return;
+    if (!hasAnyTarget(this._prefs.state.selectedTarget)) return;
 
     const serviceData: Record<string, unknown> = {
-      entity_id: this._prefs.state.selectedEntities,
+      ...targetServiceFields(this._prefs.state.selectedTarget),
       preset: preset.id,
       turn_on: true,
       sync: true,
@@ -1707,11 +1864,11 @@ export class AqaraPanel extends LitElement {
   }
 
   private async _activateCCTSequence(preset: CCTSequencePreset): Promise<void> {
-    if (!this._prefs.state.selectedEntities.length) return;
+    if (!hasAnyTarget(this._prefs.state.selectedTarget)) return;
 
     const isAdaptive = preset.mode === 'solar' || preset.mode === 'schedule';
     await this.hass.callService('aqara_advanced_lighting', 'start_cct_sequence', {
-      entity_id: this._prefs.state.selectedEntities,
+      ...targetServiceFields(this._prefs.state.selectedTarget),
       preset: preset.id,
       ...(!isAdaptive && { turn_on: true }),
       sync: true,
@@ -1720,10 +1877,10 @@ export class AqaraPanel extends LitElement {
   }
 
   private async _activateSegmentSequence(preset: SegmentSequencePreset): Promise<void> {
-    if (!this._prefs.state.selectedEntities.length) return;
+    if (!hasAnyTarget(this._prefs.state.selectedTarget)) return;
 
     const serviceData: Record<string, unknown> = {
-      entity_id: this._prefs.state.selectedEntities,
+      ...targetServiceFields(this._prefs.state.selectedTarget),
       preset: preset.id,
       turn_on: true,
       sync: true,
@@ -1738,13 +1895,13 @@ export class AqaraPanel extends LitElement {
   }
 
   private async _activateDynamicScene(preset: DynamicScenePreset): Promise<void> {
-    if (!this._prefs.state.selectedEntities.length) return;
+    if (!hasAnyTarget(this._prefs.state.selectedTarget)) return;
 
     // When brightness override is enabled, replace all per-color brightness
     const overrideBrightness = this._prefs.state.useCustomBrightness ? this._prefs.state.brightness : null;
 
     const serviceData: Record<string, unknown> = {
-      entity_id: this._prefs.state.selectedEntities,
+      ...targetServiceFields(this._prefs.state.selectedTarget),
       scene_name: preset.name,
       transition_time: preset.transition_time,
       hold_time: preset.hold_time,
@@ -1862,10 +2019,10 @@ export class AqaraPanel extends LitElement {
 
   // Activate user presets
   private async _activateUserEffectPreset(preset: UserEffectPreset): Promise<void> {
-    if (!this._prefs.state.selectedEntities.length) return;
+    if (!hasAnyTarget(this._prefs.state.selectedTarget)) return;
 
     const serviceData: Record<string, unknown> = {
-      entity_id: this._prefs.state.selectedEntities,
+      ...targetServiceFields(this._prefs.state.selectedTarget),
       effect: preset.effect,
       speed: preset.effect_speed,
       preset: preset.name,
@@ -1926,7 +2083,7 @@ export class AqaraPanel extends LitElement {
   }
 
   private async _activateUserPatternPreset(preset: UserSegmentPatternPreset): Promise<void> {
-    if (!this._prefs.state.selectedEntities.length) return;
+    if (!hasAnyTarget(this._prefs.state.selectedTarget)) return;
 
     // Validate preset has segments
     if (!preset.segments || !Array.isArray(preset.segments) || preset.segments.length === 0) {
@@ -1947,7 +2104,7 @@ export class AqaraPanel extends LitElement {
     }
 
     const serviceData: Record<string, unknown> = {
-      entity_id: this._prefs.state.selectedEntities,
+      ...targetServiceFields(this._prefs.state.selectedTarget),
       segment_colors,
       preset: preset.name,
       turn_on: true,
@@ -1968,13 +2125,13 @@ export class AqaraPanel extends LitElement {
   }
 
   private async _activateUserCCTSequencePreset(preset: UserCCTSequencePreset): Promise<void> {
-    if (!this._prefs.state.selectedEntities.length) return;
+    if (!hasAnyTarget(this._prefs.state.selectedTarget)) return;
 
     // Adaptive presets (solar/schedule) are resolved by name on the backend.
     // Don't turn on lights -- the loop waits for them to be turned on.
     if (preset.mode === 'solar' || preset.mode === 'schedule') {
       await this.hass.callService('aqara_advanced_lighting', 'start_cct_sequence', {
-        entity_id: this._prefs.state.selectedEntities,
+        ...targetServiceFields(this._prefs.state.selectedTarget),
         preset: preset.name,
         sync: true,
       });
@@ -1983,7 +2140,7 @@ export class AqaraPanel extends LitElement {
     }
 
     const serviceData: Record<string, unknown> = {
-      entity_id: this._prefs.state.selectedEntities,
+      ...targetServiceFields(this._prefs.state.selectedTarget),
       preset: preset.name,
       loop_mode: preset.loop_mode,
       end_behavior: preset.end_behavior,
@@ -2012,10 +2169,10 @@ export class AqaraPanel extends LitElement {
   }
 
   private async _activateUserSegmentSequencePreset(preset: UserSegmentSequencePreset): Promise<void> {
-    if (!this._prefs.state.selectedEntities.length) return;
+    if (!hasAnyTarget(this._prefs.state.selectedTarget)) return;
 
     const serviceData: Record<string, unknown> = {
-      entity_id: this._prefs.state.selectedEntities,
+      ...targetServiceFields(this._prefs.state.selectedTarget),
       preset: preset.name,
       loop_mode: preset.loop_mode,
       end_behavior: preset.end_behavior,
@@ -2058,13 +2215,13 @@ export class AqaraPanel extends LitElement {
   }
 
   private async _activateUserDynamicScenePreset(preset: UserDynamicScenePreset): Promise<void> {
-    if (!this._prefs.state.selectedEntities.length) return;
+    if (!hasAnyTarget(this._prefs.state.selectedTarget)) return;
 
     // When brightness override is enabled, replace all per-color brightness
     const overrideBrightness = this._prefs.state.useCustomBrightness ? this._prefs.state.brightness : null;
 
     const serviceData: Record<string, unknown> = {
-      entity_id: this._prefs.state.selectedEntities,
+      ...targetServiceFields(this._prefs.state.selectedTarget),
       scene_name: preset.name,
       transition_time: preset.transition_time,
       hold_time: preset.hold_time,
@@ -2234,7 +2391,7 @@ export class AqaraPanel extends LitElement {
             .supportedEntities=${this._supportedEntities}
             .translations=${this._translations}
             .collapsed=${this._prefs.state.collapsed}
-            .includeAllLights=${this._prefs.state.includeAllLights}
+            .supportedLoaded=${this._supportedEntitiesLoaded}
             .z2mInstances=${this._z2mInstances}
             .softwareTransitionEntities=${this._prefs.state.softwareTransitionEntities}
             .entityAudioConfig=${this._prefs.state.entityAudioConfig}
@@ -2253,6 +2410,7 @@ export class AqaraPanel extends LitElement {
   private _renderActivateTab() {
     const filtered = this._filterPresets();
     const hasSelection = this._prefs.state.selectedEntities.length > 0;
+    const hasTarget = hasAnyTarget(this._prefs.state.selectedTarget);
 
     const targetSectionId = 'target_controls';
     const isTargetExpanded = !this._prefs.state.collapsed[targetSectionId];
@@ -2274,21 +2432,7 @@ export class AqaraPanel extends LitElement {
             <div class="control-row">
               <div class="control-input target-input ${hasSelection ? 'has-selection' : ''}">
                 <div class="target-selector">
-                  <ha-selector
-                    .hass=${this.hass}
-                    .selector=${{
-                      entity: {
-                        multiple: true,
-                        domain: 'light',
-                        // Filter to only show supported Aqara entities unless toggle is on
-                        ...(!this._prefs.state.includeAllLights && this._supportedEntities.size > 0
-                          ? { include_entities: Array.from(this._supportedEntities.keys()) }
-                          : {}),
-                      },
-                    }}
-                    .value=${this._prefs.state.selectedEntities}
-                    @value-changed=${this._handleEntityChanged}
-                  ></ha-selector>
+                  ${this._renderTargetPicker()}
                 </div>
                 <div class="include-all-lights-toggle">
                   <label class="toggle-label">
@@ -2300,8 +2444,9 @@ export class AqaraPanel extends LitElement {
                     <span>${this._localize('target.include_all_lights_label')}</span>
                   </label>
                 </div>
+                ${this._renderTargetSummary()}
               </div>
-              ${hasSelection
+              ${hasTarget
                 ? html`
                     <button class="save-favorite-bar" @click=${this._addFavorite}>
                       <ha-icon icon="mdi:star-plus-outline"></ha-icon>
@@ -2318,7 +2463,10 @@ export class AqaraPanel extends LitElement {
                     <div class="control-input favorites-container">
                       ${this._favorites.map((favorite) => {
                         const firstEntity = favorite.entities[0] || '';
-                        const entityIcon = this._getEntityIcon(firstEntity);
+                        const named = singleNamedTarget(favorite.target);
+                        const namedIcon = named?.kind === 'area' ? this.hass?.areas?.[named.id]?.icon
+                          : named?.kind === 'floor' ? this.hass?.floors?.[named.id]?.icon : undefined;
+                        const entityIcon = namedIcon || this._getEntityIcon(firstEntity);
                         const entityCount = favorite.entities.length;
                         const entityState = this._getEntityState(firstEntity);
                         const entityColor = this._getEntityColor(firstEntity);
@@ -2414,6 +2562,9 @@ export class AqaraPanel extends LitElement {
                   <span class="control-label">${this._localize('target.light_control_label')}</span>
                   <div class="control-input light-tile-container" ${ref(this._tileCardRef)}>
                   </div>
+                  ${this._prefs.state.selectedEntities.length > MAX_TILE_CARDS
+                    ? html`<div class="tile-more">${this._localize('target.tiles_more', { count: (this._prefs.state.selectedEntities.length - MAX_TILE_CARDS).toString() })}</div>`
+                    : ''}
                 </div>
               `
             : ''}

@@ -80,11 +80,16 @@ export function hasCCTColorMode(entity: { attributes: Record<string, unknown> })
   return !!colorModes && Array.isArray(colorModes) && colorModes.includes('color_temp');
 }
 
+/**
+ * Classify a light. Supported Aqara lights use the backend type. Once the
+ * supported list has loaded, every other light is generic_rgb, generic_cct
+ * or null. Before it loads, the legacy effect_list heuristics apply.
+ */
 export function getEntityDeviceType(
   hass: HomeAssistant,
   entityId: string,
   supportedEntities: SupportedEntityMap,
-  includeAllLights: boolean,
+  supportedLoaded: boolean,
 ): string | null {
   const entity = hass.states[entityId];
   if (!entity) return null;
@@ -99,10 +104,10 @@ export function getEntityDeviceType(
     }
   }
 
-  if (includeAllLights) {
+  if (supportedLoaded) {
     if (hasRGBColorMode(entity)) return 'generic_rgb';
-    const colorModes = entity.attributes.supported_color_modes as string[] | undefined;
-    if (colorModes?.includes('color_temp')) return 'generic_cct';
+    if (hasCCTColorMode(entity)) return 'generic_cct';
+    return null;
   }
 
   const effectList = entity.attributes.effect_list as string[] | undefined;
@@ -115,4 +120,33 @@ export function getEntityDeviceType(
   }
 
   return null;
+}
+
+export interface TargetPickerFilters {
+  entityFilter?: (entity: { entity_id: string }) => boolean;
+  deviceFilter?: (device: { id: string }) => boolean;
+}
+
+/**
+ * Filters for ha-target-picker. With the include-all toggle off and the
+ * supported list loaded, only supported lights and devices that have one
+ * are offered. Otherwise no filter is applied (includeDomains keeps it to
+ * lights).
+ */
+export function makeTargetPickerFilters(
+  hass: HomeAssistant,
+  supportedEntities: SupportedEntityMap,
+  supportedLoaded: boolean,
+  includeAll: boolean,
+): TargetPickerFilters {
+  if (includeAll || !supportedLoaded) return {};
+  const devices = new Set<string>();
+  for (const entityId of supportedEntities.keys()) {
+    const deviceId = hass.entities?.[entityId]?.device_id;
+    if (deviceId) devices.add(deviceId);
+  }
+  return {
+    entityFilter: (entity) => supportedEntities.has(entity.entity_id),
+    deviceFilter: (device) => devices.has(device.id),
+  };
 }

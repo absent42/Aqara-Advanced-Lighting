@@ -1,8 +1,9 @@
 /**
  * Aqara Preset Favorites — Lovelace Dashboard Card
  *
- * Displays the user's favorited presets filtered by a configured entity's
- * device type, and activates them on tap using existing service calls.
+ * Displays the user's favorited presets filtered by the device types of the
+ * lights its target resolves to, and activates them on tap using existing
+ * service calls.
  */
 
 import { LitElement, html, css, nothing, type PropertyValues, type TemplateResult } from 'lit';
@@ -14,10 +15,11 @@ import type {
   AnyPreset,
   PresetsData,
   UserPresetsData,
+  LightTarget,
 } from './types';
 
 import { PANEL_TRANSLATIONS } from './panel-translations';
-import { AqaraFavoritesCardConfig, CardLayout, normalizeCardConfig } from './card-config';
+import { AqaraFavoritesCardConfig, CardLayout, validateCardConfig, cardStopServiceData } from './card-config';
 import { resolveFavorites, type ResolvedFavorite } from './preset-runtime/preset-resolver';
 import { renderPresetIcon } from './preset-runtime/preset-icon';
 import { activatePreset, type ActivatePresetOptions } from './preset-runtime/preset-activator';
@@ -28,12 +30,17 @@ import {
   getUserPreferences,
   getSupportedEntities,
   getRunningOperations,
+  resolveTarget,
 } from './data-client/aqara-api';
 import {
   subscribeRunningOperations,
   fetchRunningOnceOnAction,
   filterActivePresets,
+  SubscriptionBinder,
 } from './card-running-ops';
+import type { TargetResolverState } from './target-resolver';
+import { TargetBinding } from './target-binding';
+import { hasAnyTarget, sameIds } from './light-target';
 
 // ---------------------------------------------------------------------------
 // Supported entity info (subset of what the API returns)
@@ -96,29 +103,47 @@ export class AqaraPresetFavoritesCard extends LitElement {
   private _unsubRunningOps?: () => void;
   private _subscriptionFailed = false;
   private _lastHassConnected = true;
-  private _subscribing = false;
+  /** Set on a connected false -> true transition; consumed in the exclusive section. */
+  private _resyncPending = false;
+  /** Set when updated() skipped pending hass work because the binder was busy. */
+  private _updateSkipped = false;
+  /** Incremented by _stopSubscription; stale subscription results are ignored. */
+  private _subGen = 0;
   /**
-   * Entity IDs the current running-ops subscription is filtered on. Used in
-   * `updated()` to detect when Lovelace mutates `_config.entities` on the same
-   * card element instance and rebind the subscription so the filter doesn't
-   * go stale.
+   * Entity IDs the current running-ops subscription is filtered on.
+   * SubscriptionBinder.rebind compares them with the resolved list after
+   * each target resolve and resubscribes on a difference.
    */
   private _subscribedEntityIds: string[] = [];
+  @state() private _resolvedEntityIds: string[] = [];
+  private _binder = new SubscriptionBinder({
+    isReady: () => this._dataLoaded,
+    isSubscribed: () => this._unsubRunningOps !== undefined,
+    subscribedIds: () => this._subscribedEntityIds,
+    resolvedIds: () => this._resolvedEntityIds,
+    subscribe: () => this._startSubscription(),
+  });
+  private _targets = new TargetBinding(this, {
+    fetch: (target) => (this.hass ? resolveTarget(this.hass, target) : Promise.reject(new Error('hass not ready'))),
+    getTarget: () => this._target(),
+    onResolved: (state) => this._handleTargetResolved(state),
+  });
+  /** False until the first resolve completes; the card keeps its loading state until then. */
+  @state() private _targetResolvedOnce = false;
 
   // -- Lovelace card API --------------------------------------------------
 
   public setConfig(config: AqaraFavoritesCardConfig): void {
-    if (!config.entity && (!config.entities || config.entities.length === 0)) {
-      throw new Error('At least one entity is required');
-    }
-    this._config = normalizeCardConfig(config);
+    this._config = validateCardConfig(config, PANEL_TRANSLATIONS.card.error_no_target);
   }
 
-  /** Get the configured entity list, supporting both single and multi formats. */
+  private _target(): LightTarget {
+    return this._config?.target ?? {};
+  }
+
+  /** Lights the configured target currently reaches. */
   private _getEntityIds(): string[] {
-    if (this._config?.entities?.length) return this._config.entities;
-    if (this._config?.entity) return [this._config.entity];
-    return [];
+    return this._resolvedEntityIds;
   }
 
   public getCardSize(): number {
@@ -130,62 +155,79 @@ export class AqaraPresetFavoritesCard extends LitElement {
   }
 
   static getStubConfig(): Record<string, unknown> {
-    return { entity: '', title: PANEL_TRANSLATIONS.card.default_title };
+    return { target: {}, title: PANEL_TRANSLATIONS.card.default_title };
   }
 
   // -- Lifecycle -----------------------------------------------------------
 
+  protected willUpdate(changedProps: PropertyValues): void {
+    super.willUpdate(changedProps);
+    if (!this.hass || !this._config) return;
+    if (changedProps.has('hass')) this._targets.hassChanged(this.hass);
+    this._targets.resolveIfTargetChanged('load');
+  }
+
+  private _handleTargetResolved(state: TargetResolverState): void {
+    this._targetResolvedOnce = true;
+    if (state.error) {
+      // Keep the last list; a fresh resolver after reconnect starts empty
+      console.warn('AqaraFavoritesCard: target resolve failed', state.error);
+    } else if (!sameIds(state.entityIds, this._resolvedEntityIds)) {
+      this._resolvedEntityIds = state.entityIds;
+    }
+    // Also restores the subscription after a reconnect, since disconnect stops it
+    void this._binder.rebind().then(() => this._retrySkippedUpdate());
+  }
+
+  /** Re-run the hass branch of updated() if it was skipped while the binder was busy. */
+  private _retrySkippedUpdate(): void {
+    if (!this._updateSkipped) return;
+    this._updateSkipped = false;
+    this.requestUpdate('hass');
+  }
+
   protected async updated(changedProps: PropertyValues): Promise<void> {
     super.updated(changedProps);
-    // Re-entry guard: updated() is async and Lit does not await it. Prevent
-    // overlapping invocations between _loadData and _startSubscription, which
-    // could otherwise leak subscriptions or duplicate work.
-    if (this._subscribing) return;
-
-    if (changedProps.has('hass') && this.hass) {
-      this._subscribing = true;
-      try {
-        const isFirstLoad = !this._dataLoaded;
-        if (isFirstLoad) {
-          await this._loadData();
-          await this._startSubscription();
-          this._lastHassConnected = this.hass.connected !== false;
-        } else {
-          // hass.connected transition false -> true triggers a one-shot resync
-          // (spec Section 1.3). HA's WS client automatically re-subscribes
-          // events on reconnect, so we do NOT tear down or recreate the
-          // subscription - we just catch any events missed during the outage.
-          const isConnected = this.hass.connected !== false;
-          if (!this._lastHassConnected && isConnected) {
-            await this._resyncRunningOps();
-          }
-          this._lastHassConnected = isConnected;
-        }
-      } finally {
-        this._subscribing = false;
-      }
+    const hassSet = changedProps.has('hass') && !!this.hass;
+    if (hassSet) {
+      // hass.connected transition false -> true triggers a one-shot resync
+      // (spec Section 1.3). HA's WS client automatically re-subscribes
+      // events on reconnect, so we do NOT tear down or recreate the
+      // subscription - we just catch any events missed during the outage.
+      // Tracked before the busy check so the transition is not lost.
+      const isConnected = this.hass.connected !== false;
+      if (!this._lastHassConnected && isConnected) this._resyncPending = true;
+      this._lastHassConnected = isConnected;
     }
     if (changedProps.has('hass') && !this.hass) {
+      // Safe while busy: _subGen drops a subscribe still in flight
       this._stopSubscription();
     }
+    const hasWork = hassSet && (!this._dataLoaded || this._resyncPending);
+    // Re-entry guard: updated() is async and Lit does not await it. Prevent
+    // overlapping invocations between _loadData and _startSubscription, which
+    // could otherwise leak subscriptions or duplicate work. Skipped load or
+    // resync work is retried once the binder frees.
+    if (this._binder.busy) {
+      if (hasWork) this._updateSkipped = true;
+      return;
+    }
 
-    // Rebind the running-ops subscription when the configured entity set
-    // changes on the same element instance. Lovelace can mutate `_config`
-    // via setConfig without recreating the card, in which case the existing
-    // subscription's filter list goes stale. Compare the current resolved
-    // entity IDs against the last-subscribed set and re-subscribe on diff.
-    if (changedProps.has('_config') && this._dataLoaded && this.hass && !this._subscribing) {
-      const currentIds = this._getEntityIds();
-      const sameSet =
-        currentIds.length === this._subscribedEntityIds.length &&
-        currentIds.every(id => this._subscribedEntityIds.includes(id));
-      if (!sameSet) {
-        this._subscribing = true;
-        try {
-          await this._startSubscription();
-        } finally {
-          this._subscribing = false;
-        }
+    if (hasWork) {
+      try {
+        await this._binder.runExclusive(async () => {
+          if (!this._dataLoaded) {
+            // A fresh load and subscribe covers any pending resync
+            this._resyncPending = false;
+            await this._loadData();
+            await this._startSubscription();
+          } else if (this._resyncPending) {
+            this._resyncPending = false;
+            await this._resyncRunningOps();
+          }
+        });
+      } finally {
+        this._retrySkippedUpdate();
       }
     }
   }
@@ -199,29 +241,33 @@ export class AqaraPresetFavoritesCard extends LitElement {
   private async _startSubscription(): Promise<void> {
     this._stopSubscription();
     if (!this.hass) return;
+    const gen = this._subGen;
     const entityIds = this._getEntityIds();
     try {
       const unsub = await subscribeRunningOperations(
         this.hass,
         entityIds,
-        (active) => { this._activePresets = active; },
+        (active) => {
+          if (gen === this._subGen) this._activePresets = active;
+        },
       );
-      // If the element was disconnected while we were awaiting subscribe,
-      // _stopSubscription has already run with an undefined _unsubRunningOps,
-      // so we must clean up the just-resolved subscription ourselves.
-      if (!this.isConnected) {
+      // If the element was disconnected or the subscription was stopped while
+      // we were awaiting subscribe, _stopSubscription has already run with an
+      // undefined _unsubRunningOps, so clean up the just-resolved subscription.
+      if (gen !== this._subGen || !this.isConnected) {
         unsub();
         return;
       }
       this._unsubRunningOps = unsub;
       this._subscriptionFailed = false;
-      // Track the subscribed entity IDs so updated() can detect later
-      // mutations to _config.entities and rebind the subscription.
+      // Track the subscribed entity IDs so SubscriptionBinder.rebind can
+      // detect a changed resolved list and resubscribe.
       this._subscribedEntityIds = [...entityIds];
     } catch {
       // subscribeRunningOperations logs once-per-page-load internally; do
       // not double-log here. Caller checks _subscriptionFailed to decide
       // whether to use fetchRunningOnceOnAction after user actions.
+      if (gen !== this._subGen) return;
       this._subscriptionFailed = true;
       this._subscribedEntityIds = [];
     }
@@ -239,6 +285,7 @@ export class AqaraPresetFavoritesCard extends LitElement {
   }
 
   private _stopSubscription(): void {
+    this._subGen++;
     if (this._unsubRunningOps) {
       this._unsubRunningOps();
       this._unsubRunningOps = undefined;
@@ -288,7 +335,7 @@ export class AqaraPresetFavoritesCard extends LitElement {
 
   // -- Device type + compatibility -----------------------------------------
 
-  /** Get the set of device types across all configured entities. */
+  /** Get the set of device types across the resolved lights. */
   private _getSelectedDeviceTypes(): string[] {
     const entityIds = this._getEntityIds();
     const types: string[] = [];
@@ -306,8 +353,8 @@ export class AqaraPresetFavoritesCard extends LitElement {
    * Toggles off if the preset is already running.
    */
   private async _activatePreset(ref: FavoritePresetRef, preset: AnyPreset, isUser: boolean): Promise<void> {
-    const entityIds = this._getEntityIds();
-    if (entityIds.length === 0) return;
+    const target = this._target();
+    if (!hasAnyTarget(target)) return;
 
     // Toggle: if this preset is already active, stop it instead
     const activeType = this._findActiveOpType(ref, preset);
@@ -323,7 +370,7 @@ export class AqaraPresetFavoritesCard extends LitElement {
     this._activating = ref.id;
     try {
       const options = await this._buildActivationOptions();
-      await activatePreset(this.hass, entityIds, ref, preset, isUser, options);
+      await activatePreset(this.hass, target, ref, preset, isUser, options);
     } catch (err) {
       console.error('AqaraFavoritesCard: activation failed', err);
     } finally {
@@ -408,19 +455,15 @@ export class AqaraPresetFavoritesCard extends LitElement {
 
   /** Stop a specific running preset by its operation type. */
   private async _stopPreset(presetId: string, operationType: string): Promise<void> {
-    const entityIds = this._getEntityIds();
-    if (entityIds.length === 0) return;
+    const target = this._target();
+    if (!hasAnyTarget(target)) return;
 
     const service = AqaraPresetFavoritesCard._STOP_SERVICES[operationType];
     if (!service) return;
 
     this._activating = presetId;
     try {
-      const serviceData: Record<string, unknown> = { entity_id: entityIds };
-      // All stop services except segment_sequence support restore_state
-      if (operationType !== 'segment_sequence') {
-        serviceData.restore_state = true;
-      }
+      const serviceData = cardStopServiceData(target, operationType);
       await this.hass.callService('aqara_advanced_lighting', service, serviceData);
     } catch (err) {
       console.error('AqaraFavoritesCard: stop failed', err);
@@ -445,7 +488,7 @@ export class AqaraPresetFavoritesCard extends LitElement {
     // undefined = never set (use default), empty string = user cleared it (no title)
     const title = this._config.title === undefined ? this._t.default_title : (this._config.title || undefined);
 
-    if (this._loading) {
+    if (this._loading || !this._targetResolvedOnce) {
       return html`
         <ha-card .header=${title}>
           <div class="card-content loading">

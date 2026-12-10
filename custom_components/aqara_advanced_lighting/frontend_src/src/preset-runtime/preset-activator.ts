@@ -5,6 +5,9 @@
  * two private helpers (_applyPresetAudioFields panel:1810-1832 and
  * _applyAudioOverrides panel:1833-1850). Panel is the source of truth.
  *
+ * Activation takes a LightTarget (or a legacy entity list) and sends its
+ * target fields in the service data; the backend resolves the lights.
+ *
  * Card v2 passes only `{ brightness }` when its slider is enabled; all other
  * panel-only options are undefined and the activator falls through to
  * preset-default behavior. The panel will eventually migrate to call this
@@ -36,7 +39,9 @@ import type {
   UserSegmentSequencePreset,
   DynamicScenePreset,
   UserDynamicScenePreset,
+  LightTarget,
 } from '../types';
+import { hasAnyTarget, normalizeTarget, targetServiceFields } from '../light-target';
 
 export interface ActivatePresetOptions {
   // Brightness override (applies to effects, patterns, dynamic scenes, segment sequences;
@@ -75,37 +80,41 @@ export interface ActivatePresetOptions {
 
 const DOMAIN = 'aqara_advanced_lighting';
 
+type ServiceTargetFields = Record<string, unknown>;
+
 export async function activatePreset(
   hass: HomeAssistant,
-  entityIds: string[],
+  target: LightTarget | string[],
   ref: FavoritePresetRef,
   preset: AnyPreset,
   isUser: boolean,
   options: ActivatePresetOptions = {},
 ): Promise<void> {
-  if (entityIds.length === 0) return;
+  const normalized = normalizeTarget(target);
+  if (!hasAnyTarget(normalized)) return;
+  const fields: ServiceTargetFields = targetServiceFields(normalized);
 
   switch (ref.type) {
     case 'effect':
       return isUser
-        ? activateUserEffect(hass, entityIds, preset as UserEffectPreset, options)
-        : activateBuiltinEffect(hass, entityIds, preset as DynamicEffectPreset, options);
+        ? activateUserEffect(hass, fields, preset as UserEffectPreset, options)
+        : activateBuiltinEffect(hass, fields, preset as DynamicEffectPreset, options);
     case 'segment_pattern':
       return isUser
-        ? activateUserPattern(hass, entityIds, preset as UserSegmentPatternPreset, options)
-        : activateBuiltinPattern(hass, entityIds, preset as SegmentPatternPreset, options);
+        ? activateUserPattern(hass, fields, preset as UserSegmentPatternPreset, options)
+        : activateBuiltinPattern(hass, fields, preset as SegmentPatternPreset, options);
     case 'cct_sequence':
       return isUser
-        ? activateUserCCTSequence(hass, entityIds, preset as UserCCTSequencePreset)
-        : activateBuiltinCCTSequence(hass, entityIds, preset as CCTSequencePreset);
+        ? activateUserCCTSequence(hass, fields, preset as UserCCTSequencePreset)
+        : activateBuiltinCCTSequence(hass, fields, preset as CCTSequencePreset);
     case 'segment_sequence':
       return isUser
-        ? activateUserSegmentSequence(hass, entityIds, preset as UserSegmentSequencePreset, options)
-        : activateBuiltinSegmentSequence(hass, entityIds, preset as SegmentSequencePreset, options);
+        ? activateUserSegmentSequence(hass, fields, preset as UserSegmentSequencePreset, options)
+        : activateBuiltinSegmentSequence(hass, fields, preset as SegmentSequencePreset, options);
     case 'dynamic_scene':
       return isUser
-        ? activateUserDynamicScene(hass, entityIds, preset as UserDynamicScenePreset, options)
-        : activateBuiltinDynamicScene(hass, entityIds, preset as DynamicScenePreset, options);
+        ? activateUserDynamicScene(hass, fields, preset as UserDynamicScenePreset, options)
+        : activateBuiltinDynamicScene(hass, fields, preset as DynamicScenePreset, options);
   }
 }
 
@@ -116,12 +125,12 @@ export async function activatePreset(
 // Ported from aqara-panel.ts:1670-1710 (_activateDynamicEffect)
 async function activateBuiltinEffect(
   hass: HomeAssistant,
-  entityIds: string[],
+  target: ServiceTargetFields,
   preset: DynamicEffectPreset,
   options: ActivatePresetOptions,
 ): Promise<void> {
   const serviceData: Record<string, unknown> = {
-    entity_id: entityIds,
+    ...target,
     preset: preset.id,
     turn_on: true,
     sync: true,
@@ -159,12 +168,12 @@ async function activateBuiltinEffect(
 // Ported from aqara-panel.ts:1712-1729 (_activateSegmentPattern)
 async function activateBuiltinPattern(
   hass: HomeAssistant,
-  entityIds: string[],
+  target: ServiceTargetFields,
   preset: SegmentPatternPreset,
   options: ActivatePresetOptions,
 ): Promise<void> {
   const serviceData: Record<string, unknown> = {
-    entity_id: entityIds,
+    ...target,
     preset: preset.id,
     turn_on: true,
     sync: true,
@@ -180,12 +189,12 @@ async function activateBuiltinPattern(
 // Ported from aqara-panel.ts:1731-1742 (_activateCCTSequence)
 async function activateBuiltinCCTSequence(
   hass: HomeAssistant,
-  entityIds: string[],
+  target: ServiceTargetFields,
   preset: CCTSequencePreset,
 ): Promise<void> {
   const isAdaptive = preset.mode === 'solar' || preset.mode === 'schedule';
   await hass.callService(DOMAIN, 'start_cct_sequence', {
-    entity_id: entityIds,
+    ...target,
     preset: preset.id,
     ...(!isAdaptive && { turn_on: true }),
     sync: true,
@@ -195,12 +204,12 @@ async function activateBuiltinCCTSequence(
 // Ported from aqara-panel.ts:1744-1760 (_activateSegmentSequence)
 async function activateBuiltinSegmentSequence(
   hass: HomeAssistant,
-  entityIds: string[],
+  target: ServiceTargetFields,
   preset: SegmentSequencePreset,
   options: ActivatePresetOptions,
 ): Promise<void> {
   const serviceData: Record<string, unknown> = {
-    entity_id: entityIds,
+    ...target,
     preset: preset.id,
     turn_on: true,
     sync: true,
@@ -216,7 +225,7 @@ async function activateBuiltinSegmentSequence(
 // Ported from aqara-panel.ts:1762-1807 (_activateDynamicScene)
 async function activateBuiltinDynamicScene(
   hass: HomeAssistant,
-  entityIds: string[],
+  target: ServiceTargetFields,
   preset: DynamicScenePreset,
   options: ActivatePresetOptions,
 ): Promise<void> {
@@ -224,7 +233,7 @@ async function activateBuiltinDynamicScene(
   const overrideBrightness = options.brightness ?? null;
 
   const serviceData: Record<string, unknown> = {
-    entity_id: entityIds,
+    ...target,
     scene_name: preset.name,
     transition_time: preset.transition_time,
     hold_time: preset.hold_time,
@@ -267,12 +276,12 @@ async function activateBuiltinDynamicScene(
 // Ported from aqara-panel.ts:1886-1948 (_activateUserEffectPreset)
 async function activateUserEffect(
   hass: HomeAssistant,
-  entityIds: string[],
+  target: ServiceTargetFields,
   preset: UserEffectPreset,
   options: ActivatePresetOptions,
 ): Promise<void> {
   const serviceData: Record<string, unknown> = {
-    entity_id: entityIds,
+    ...target,
     effect: preset.effect,
     speed: preset.effect_speed,
     preset: preset.name,
@@ -336,7 +345,7 @@ async function activateUserEffect(
 // Ported from aqara-panel.ts:1950-1990 (_activateUserPatternPreset)
 async function activateUserPattern(
   hass: HomeAssistant,
-  entityIds: string[],
+  target: ServiceTargetFields,
   preset: UserSegmentPatternPreset,
   options: ActivatePresetOptions,
 ): Promise<void> {
@@ -358,7 +367,7 @@ async function activateUserPattern(
   }
 
   const serviceData: Record<string, unknown> = {
-    entity_id: entityIds,
+    ...target,
     segment_colors,
     preset: preset.name,
     turn_on: true,
@@ -380,14 +389,14 @@ async function activateUserPattern(
 // Ported from aqara-panel.ts:1992-2034 (_activateUserCCTSequencePreset)
 async function activateUserCCTSequence(
   hass: HomeAssistant,
-  entityIds: string[],
+  target: ServiceTargetFields,
   preset: UserCCTSequencePreset,
 ): Promise<void> {
   // Adaptive presets (solar/schedule) are resolved by name on the backend.
   // Don't turn on lights -- the loop waits for them to be turned on.
   if (preset.mode === 'solar' || preset.mode === 'schedule') {
     await hass.callService(DOMAIN, 'start_cct_sequence', {
-      entity_id: entityIds,
+      ...target,
       preset: preset.name,
       sync: true,
     });
@@ -395,7 +404,7 @@ async function activateUserCCTSequence(
   }
 
   const serviceData: Record<string, unknown> = {
-    entity_id: entityIds,
+    ...target,
     preset: preset.name,
     loop_mode: preset.loop_mode,
     end_behavior: preset.end_behavior,
@@ -424,12 +433,12 @@ async function activateUserCCTSequence(
 // Ported from aqara-panel.ts:2036-2080 (_activateUserSegmentSequencePreset)
 async function activateUserSegmentSequence(
   hass: HomeAssistant,
-  entityIds: string[],
+  target: ServiceTargetFields,
   preset: UserSegmentSequencePreset,
   options: ActivatePresetOptions,
 ): Promise<void> {
   const serviceData: Record<string, unknown> = {
-    entity_id: entityIds,
+    ...target,
     preset: preset.name,
     loop_mode: preset.loop_mode,
     end_behavior: preset.end_behavior,
@@ -471,14 +480,14 @@ async function activateUserSegmentSequence(
 // Ported from aqara-panel.ts:2082-2127 (_activateUserDynamicScenePreset)
 async function activateUserDynamicScene(
   hass: HomeAssistant,
-  entityIds: string[],
+  target: ServiceTargetFields,
   preset: UserDynamicScenePreset,
   options: ActivatePresetOptions,
 ): Promise<void> {
   const overrideBrightness = options.brightness ?? null;
 
   const serviceData: Record<string, unknown> = {
-    entity_id: entityIds,
+    ...target,
     scene_name: preset.name,
     transition_time: preset.transition_time,
     hold_time: preset.hold_time,

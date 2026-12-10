@@ -11,13 +11,13 @@ The card supports five layouts, per-card preset curation with drag-reorder, an o
 1. Open any dashboard and click **Edit dashboard**.
 2. Click **Add card**.
 3. Search for **Aqara Advanced Lighting Presets** and select it.
-4. Pick one or more light entities and configure the card options.
+4. Pick the lights to control (entities, devices, areas, floors or labels) and configure the card options.
 
 ## Card configuration
 
 | Option                   | Default              | Description                                                                                              |
 | ------------------------ | -------------------- | -------------------------------------------------------------------------------------------------------- |
-| **Entities**             | _(required)_         | One or more light entities. The card shows favorites compatible with the selected device types.         |
+| **Target**               | _(required)_         | The lights to control: entities, devices, areas, floors and labels. On Home Assistant 2026.11 and later you can also exclude entities, devices or areas. The card shows favorites compatible with the lights the target currently reaches. |
 | **Title**                | Favorite Presets     | Custom card title. Set blank to hide the title row.                                                       |
 | **Layout**               | Grid                 | One of Grid, Compact grid, List, Hero, Carousel. See [Layouts](#layouts) below.                          |
 | **Grid columns**         | 0 (auto)             | Number of grid columns; 0 = responsive auto-layout. Only applies to the Grid and Compact grid layouts.   |
@@ -26,6 +26,21 @@ The card supports five layouts, per-card preset curation with drag-reorder, an o
 | **Presets shown**        | All favorites        | Optional curation list. Check which favorites appear on this card and drag to reorder. Leave all checked and unmoved to use your global favorites order. |
 | **Brightness slider**    | Off                  | Show an inline brightness slider (1-100%) that overrides preset brightness when set. See [Brightness slider](#brightness-slider) below. |
 | **Slider position**      | Header               | Header (above the presets) or Footer (below). Only visible when Brightness slider is on.                  |
+
+### Target in YAML
+
+```yaml
+type: custom:aqara-preset-favorites-card
+target:
+  area_id: living_room
+  label_id: accent
+  exclude:
+    entity_id: light.floor_lamp
+```
+
+`target` accepts `entity_id`, `device_id`, `area_id`, `floor_id` and `label_id`, each a single ID or a list. `exclude` requires Home Assistant 2026.11 or later. The target is live: a light added to an area or given a label is picked up automatically.
+
+The legacy `entity` and `entities` options still work. When both are set, `target` wins. Cards that target only individual lights also keep an `entities` list for downgrade compatibility, so edit `target:` in YAML, not `entities:`.
 
 The "Presets shown" curation list is the editor's drag-reorder list. Each row has a drag handle (left), a checkbox (middle), the preset icon, and the preset name. Only checked presets appear on the live card, in the exact order you arranged them. A "Reset to global order" button clears the curation, restoring the global favorites order from the panel.
 
@@ -71,8 +86,8 @@ If a curated preset is later unfavorited, deleted, or becomes incompatible with 
 
 - The card subscribes to a WebSocket event (`aqara_advanced_lighting_operations_changed`) for live active-state updates - active presets highlight within milliseconds of operations starting or stopping, anywhere in the system.
 - Tap a preset to activate. Tap again while active to stop.
-- Multi-entity cards target all configured entities at once - one tap activates the preset on every selected light simultaneously.
-- The card filters favorites by the configured entities' device types. Only presets compatible with at least one configured entity are displayed.
+- The card targets every light the configured target reaches - one tap activates the preset on all of them simultaneously.
+- The card filters favorites by the device types of the lights the target reaches. Only presets compatible with at least one of those lights are displayed.
 - Active highlighting tracks both the preset id and the running scene name, so dynamic scenes and user-defined presets both show as active when running.
 - The audio sensor entity from your panel preferences is automatically passed to audio-reactive presets, so built-in presets like Concert and Kick activate audio-reactively when triggered from the card.
 

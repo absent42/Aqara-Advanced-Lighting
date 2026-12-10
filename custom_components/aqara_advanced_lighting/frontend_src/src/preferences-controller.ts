@@ -1,5 +1,6 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit';
-import type { HomeAssistant, UserPreferences, PresetSortOption, PresetSortPreferences, XYColor, FavoritePresetRef, EntityAudioConfig } from './types';
+import type { HomeAssistant, UserPreferences, PresetSortOption, PresetSortPreferences, XYColor, FavoritePresetRef, EntityAudioConfig, LightTarget } from './types';
+import { hasAnyTarget, normalizeTarget } from './light-target';
 
 export interface PreferencesState {
   // User preferences
@@ -33,6 +34,7 @@ export interface PreferencesState {
   effectAudioOverrideSilenceBehavior: string;
   hiddenBuiltinPresets: FavoritePresetRef[];
   selectedEntities: string[];
+  selectedTarget: LightTarget;
   activeFavoriteId: string | null;
 
   // Global preferences
@@ -75,6 +77,7 @@ const DEFAULT_STATE: PreferencesState = {
   effectAudioOverrideSilenceBehavior: 'hold',
   hiddenBuiltinPresets: [],
   selectedEntities: [],
+  selectedTarget: {},
   activeFavoriteId: null,
 
   ignoreExternalChanges: false,
@@ -199,8 +202,11 @@ export class PreferencesController implements ReactiveController {
     if (prefs.use_effect_audio_reactive !== undefined) this.state.useEffectAudioReactive = prefs.use_effect_audio_reactive;
     if (prefs.effect_audio_override_sensitivity !== undefined) this.state.effectAudioOverrideSensitivity = prefs.effect_audio_override_sensitivity;
     if (prefs.effect_audio_override_silence_behavior !== undefined) this.state.effectAudioOverrideSilenceBehavior = prefs.effect_audio_override_silence_behavior;
-    if (prefs.selected_entities && prefs.selected_entities.length > 0) {
-      this.state.selectedEntities = prefs.selected_entities;
+    const storedTarget = normalizeTarget(prefs.selected_target);
+    const legacyEntities = prefs.selected_entities ?? [];
+    if (hasAnyTarget(storedTarget) || legacyEntities.length > 0) {
+      this.state.selectedTarget = hasAnyTarget(storedTarget) ? storedTarget : normalizeTarget(legacyEntities);
+      this.state.selectedEntities = legacyEntities;
       this.state.activeFavoriteId = prefs.active_favorite_id ?? null;
       // Side effects (curvature load, zone load) are handled by config-tab's
       // willUpdate when selectedEntities / supportedEntities props change.
@@ -254,6 +260,7 @@ export class PreferencesController implements ReactiveController {
           effect_audio_override_sensitivity: this.state.effectAudioOverrideSensitivity,
           effect_audio_override_silence_behavior: this.state.effectAudioOverrideSilenceBehavior,
           selected_entities: this.state.selectedEntities,
+          selected_target: this.state.selectedTarget,
           active_favorite_id: this.state.activeFavoriteId,
         } as unknown as Record<string, unknown>
       ).catch(err => {
