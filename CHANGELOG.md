@@ -2,7 +2,7 @@
 
 All notable changes to the Aqara Advanced Lighting integration will be documented in this file.
 
-## [1.3.7] - Unreleased
+## [1.3.7] - 2026/12/10
 
 ### Added
 
@@ -2172,3 +2172,5 @@ One click HACS cutton
 [1.3.3]: https://github.com/absent42/Aqara-Advanced-Lighting/releases/tag/v1.3.3
 [1.3.4]: https://github.com/absent42/Aqara-Advanced-Lighting/releases/tag/v1.3.4
 [1.3.5]: https://github.com/absent42/Aqara-Advanced-Lighting/releases/tag/v1.3.5
+[1.3.6]: https://github.com/absent42/Aqara-Advanced-Lighting/releases/tag/v1.3.5
+[1.3.7]: https://github.com/absent42/Aqara-Advanced-Lighting/releases/tag/v1.3.5
