@@ -1,0 +1,879 @@
+{
+  "device_automation": {
+    "trigger_type": {
+      "cct_sequence_started": "CCT sekuentzia hasi da",
+      "cct_sequence_completed": "CCT sekuentzia osatu da",
+      "cct_sequence_stopped": "CCT sekuentzia gelditu da",
+      "cct_sequence_step_changed": "CCT sekuentziaren urratsa aldatu da",
+      "cct_sequence_paused": "CCT sekuentzia pausatu da",
+      "cct_sequence_resumed": "CCT sekuentziari berrekin zaio",
+      "segment_sequence_started": "Segmentu-sekuentzia hasi da",
+      "segment_sequence_completed": "Segmentu-sekuentzia osatu da",
+      "segment_sequence_stopped": "Segmentu-sekuentzia gelditu da",
+      "segment_sequence_step_changed": "Segmentu-sekuentziaren urratsa aldatu da",
+      "segment_sequence_paused": "Segmentu-sekuentzia pausatu da",
+      "segment_sequence_resumed": "Segmentu-sekuentziari berrekin zaio",
+      "effect_activated": "Efektu dinamikoa aktibatu da",
+      "effect_stopped": "Efektu dinamikoa gelditu da",
+      "dynamic_scene_started": "Eszena dinamikoa hasi da",
+      "dynamic_scene_paused": "Eszena dinamikoa pausatu da",
+      "dynamic_scene_resumed": "Eszena dinamikoari berrekin zaio",
+      "dynamic_scene_stopped": "Eszena dinamikoa gelditu da",
+      "dynamic_scene_loop_completed": "Eszena dinamikoaren begizta osatu da",
+      "dynamic_scene_finished": "Eszena dinamikoa amaitu da",
+      "music_sync_enabled": "Musika-sinkronizazioa gaitu da",
+      "music_sync_disabled": "Musika-sinkronizazioa desgaitu da"
+    },
+    "condition_type": {
+      "cct_sequence_running": "CCT sekuentzia martxan dago",
+      "cct_sequence_paused": "CCT sekuentzia pausatuta dago",
+      "segment_sequence_running": "Segmentu-sekuentzia martxan dago",
+      "segment_sequence_paused": "Segmentu-sekuentzia pausatuta dago",
+      "effect_active": "Efektu dinamikoa aktibo dago",
+      "dynamic_scene_running": "Eszena dinamikoa martxan dago",
+      "dynamic_scene_paused": "Eszena dinamikoa pausatuta dago",
+      "music_sync_active": "Musika-sinkronizazioa aktibo dago"
+    },
+    "extra_fields": {
+      "preset": "Aurrezarpen-iragazkia"
+    }
+  },
+  "config": {
+    "step": {
+      "user": {
+        "title": "Konfiguratu Aqara Advanced Lighting",
+        "description": "Aukeratu nola konektatzen diren zure Aqara argiak Home Assistant-era.",
+        "data": {
+          "backend_type": "Konexio-metodoa"
+        },
+        "data_description": {
+          "backend_type": "Hautatu zure Aqara argiak nola dauden konektatuta. Zigbee2MQTT-k MQTT erabiltzen du; ZHA-k, berriz, Zigbee integrazio txertatua."
+        }
+      },
+      "z2m": {
+        "title": "Konfiguratu Zigbee2MQTT",
+        "description": "Konfiguratu zure Aqara argien Zigbee2MQTT konexioa.",
+        "data": {
+          "z2m_base_topic": "Zigbee2MQTT oinarrizko gaia"
+        },
+        "data_description": {
+          "z2m_base_topic": "Zure Zigbee2MQTT instantziaren MQTT oinarrizko gaia. Normalean 'zigbee2mqtt' izaten da, aldatu ez baduzu."
+        }
+      },
+      "zha": {
+        "title": "Konfiguratu ZHA",
+        "description": "ZHA integrazioa erabiliko da zure Aqara argiekin komunikatzeko."
+      },
+      "reconfigure": {
+        "title": "Berriro konfiguratu Aqara Advanced Lighting",
+        "description": "Eguneratu Zigbee2MQTT instantziaren konfigurazioa.",
+        "data": {
+          "z2m_base_topic": "Zigbee2MQTT oinarrizko gaia"
+        },
+        "data_description": {
+          "z2m_base_topic": "Zure Zigbee2MQTT instantziaren MQTT oinarrizko gaia."
+        }
+      }
+    },
+    "error": {
+      "mqtt_not_loaded": "MQTT integrazioa ez dago kargatuta. Konfiguratu lehenik MQTT integrazioa.",
+      "duplicate_base_topic": "Badago dagoeneko Zigbee2MQTT oinarrizko gai hau duen instantzia bat.",
+      "z2m_not_found": "Ez da Zigbee2MQTT instantziarik aurkitu oinarrizko gai honetan. Egiaztatu gaia zuzena dela eta Zigbee2MQTT martxan dagoela.",
+      "zha_not_loaded": "ZHA integrazioa ez dago kargatuta. Konfiguratu lehenik ZHA.",
+      "no_aqara_devices": "Ez da Aqara argi bateragarririk aurkitu zure ZHA sarean.",
+      "unknown": "Ustekabeko errore bat gertatu da."
+    },
+    "abort": {
+      "already_configured": "Konfigurazio hau duen instantzia bat konfiguratuta dago dagoeneko.",
+      "zha_no_reconfigure": "ZHA instantziek ez dute berriro konfiguratzeko ezarpenik."
+    }
+  },
+  "exceptions": {
+    "integration_not_initialized": {
+      "message": "Aqara Advanced Lighting integrazioa ez dago hasieratuta. Egiaztatu integrazioa behar bezala konfiguratuta dagoela."
+    },
+    "components_not_initialized": {
+      "message": "Integrazioaren osagaiak ez daude hasieratuta. Birkargatu integrazioa edo berrabiarazi Home Assistant."
+    },
+    "cct_manager_not_initialized": {
+      "message": "CCT sekuentzien kudeatzailea ez dago hasieratuta. Birkargatu integrazioa."
+    },
+    "segment_manager_not_initialized": {
+      "message": "RGB segmentu-sekuentzien kudeatzailea ez dago hasieratuta. Birkargatu integrazioa."
+    },
+    "device_no_segment_support": {
+      "message": "{entity_id} gailuak ez ditu RGB segmentu-sekuentziak onartzen. T1M sabai-argiek eta T1 LED tirek bakarrik onartzen dute eginbide hau."
+    },
+    "step_requires_colors": {
+      "message": "{step}. urratsak gutxienez kolore bat behar du. Gehitu color_1 urrats honetarako."
+    },
+    "mqtt_client_not_initialized": {
+      "message": "MQTT bezeroa ez dago hasieratuta. Egiaztatu zure MQTT konfigurazioa eta birkargatu integrazioa."
+    },
+    "invalid_preset": {
+      "message": "Aurrezarpen baliogabea: {preset}. Hautatu zerrendako aurrezarpen baliozko bat."
+    },
+    "preset_name_duplicate": {
+      "message": "Badago izen hau duen aurrezarpen bat. Aukeratu beste izen bat."
+    },
+    "effect_required": {
+      "message": "Efektu mota derrigorrezkoa da aurrezarpenik erabiltzen ez denean. Zehaztu erabili beharreko efektu mota."
+    },
+    "speed_required": {
+      "message": "Efektuaren abiadura derrigorrezkoa da aurrezarpenik erabiltzen ez denean. Zehaztu abiadura (1-100)."
+    },
+    "color_required": {
+      "message": "Gutxienez kolore bat (color_1) behar da aurrezarpenik erabiltzen ez denean. Hautatu gutxienez kolore bat."
+    },
+    "invalid_effect_type": {
+      "message": "Efektu mota baliogabea: {effect}. Efektu hau ez da onartzen. Aukeratu zure gailurako erabilgarri dauden efektuetako bat."
+    },
+    "preset_not_compatible": {
+      "message": "{preset} aurrezarpena ez da bateragarria {device} gailuarekin (modeloa: {model}). Hautatu gailu mota honetarako diseinatutako aurrezarpen bat."
+    },
+    "effect_not_supported": {
+      "message": "{device} gailuak ez du {effect} efektua onartzen. {reason}"
+    },
+    "audio_effect_t2_not_supported": {
+      "message": "Audioari erantzuten dioten efektuak ez dira onartzen T2 gailuetan ({device}). T1M eta T1 Strip gailuek bakarrik onartzen dute audioari erantzuten dion efektu-modulazioa, T2-k efektua berrabiarazten baitu abiadura aldatzean."
+    },
+    "segment_addressing_not_supported": {
+      "message": "{device} gailuak ez du segmentuen helbideratzea onartzen. T1M sabai-argiek eta T1 LED tirek bakarrik onartzen dute eginbide hau."
+    },
+    "segment_colors_required": {
+      "message": "Aurrezarpen bat edo segment_colors zehaztu behar da. Hautatu aurrezarpen bat edo eman segmentuen koloreak."
+    },
+    "loop_count_required": {
+      "message": "Begizta kopurua derrigorrezkoa da begizta modua \"count\" denean. Zehaztu zenbat aldiz errepikatu behar den sekuentzia."
+    },
+    "step_incomplete": {
+      "message": "{step}. urratsa osatu gabe dago. Urrats bakoitzerako eremu guztiak (kolore-tenperatura, distira, trantsizio-denbora eta egote-denbora) eman behar dira."
+    },
+    "step_required": {
+      "message": "Gutxienez urrats bat behar da. Konfiguratu 1. urratsa derrigorrezko eremu guztiekin."
+    },
+    "invalid_sequence_configuration": {
+      "message": "Sekuentziaren konfigurazio baliogabea: {error}. Egiaztatu urratsen balioak baliozko tarteen barruan daudela."
+    },
+    "publish_pattern_failed": {
+      "message": "Ezin izan da segmentu-eredua argitaratu {device} gailuan. Egiaztatu gailua erabilgarri dagoela eta saiatu berriro."
+    },
+    "publish_gradient_failed": {
+      "message": "Ezin izan da gradientea argitaratu {device} gailuan. Egiaztatu gailua erabilgarri dagoela eta saiatu berriro."
+    },
+    "publish_blocks_failed": {
+      "message": "Ezin izan da bloke-eredua argitaratu {device} gailuan. Egiaztatu gailua erabilgarri dagoela eta saiatu berriro."
+    },
+    "start_sequence_failed": {
+      "message": "Ezin izan da CCT sekuentzia abiarazi {entity} entitaterako. Egiaztatu argia erabilgarri dagoela eta saiatu berriro."
+    },
+    "stop_sequence_failed": {
+      "message": "Ezin izan da CCT sekuentzia gelditu {entity} entitaterako. Baliteke sekuentzia dagoeneko amaituta egotea."
+    },
+    "device_not_found": {
+      "message": "Ez da {device} gailua aurkitu Zigbee2MQTT erregistroan. Ziurtatu gailua behar bezala parekatuta dagoela."
+    },
+    "invalid_backup_structure": {
+      "message": "Babeskopia-fitxategiaren egitura baliogabea da edo hondatuta dago. Ziurtatu integrazio honetatik esportatutako aurrezarpenen babeskopia-fitxategi baliozko bat erabiltzen ari zarela."
+    },
+    "unsupported_backup_version": {
+      "message": "Integrazioaren bertsio honek ez du {version} babeskopia-bertsioa onartzen. Esportatu babeskopia-fitxategi berri bat edo eguneratu integrazioa."
+    },
+    "invalid_preset_type": {
+      "message": "Aurrezarpen mota baliogabe bat aurkitu da babeskopia-fitxategian. Baliteke fitxategia hondatuta edo bateraezina izatea."
+    },
+    "missing_preset_fields": {
+      "message": "Derrigorrezko eremuak falta dira aurrezarpenean: {fields}. Baliteke babeskopia-fitxategia hondatuta egotea edo bertsio bateraezin batekoa izatea."
+    },
+    "invalid_color_format": {
+      "message": "Kolore-formatu baliogabea aurrezarpenean. Koloreek XY formatuan egon behar dute, x eta y koordenatuekin. Baliteke babeskopia-fitxategia bertsio zaharrago batekoa izatea."
+    },
+    "invalid_preset_structure": {
+      "message": "Babeskopia-fitxategiko aurrezarpenen egitura baliogabea da. Baliteke fitxategia hondatuta egotea edo bertsio bateraezin batekoa izatea."
+    },
+    "rgb_list_invalid_length": {
+      "message": "RGB zerrendak 3 balio izan behar ditu zehazki, baina {count} jaso dira. Eman kolore bat [r, g, b] formatuan, hiru baliorekin."
+    },
+    "color_dict_invalid_format": {
+      "message": "Kolore-hiztegiak 'x'/'y' gakoak (XY formatua) edo 'r'/'g'/'b' gakoak (RGB formatua) izan behar ditu. Erabili kolore-formatu baliozko bat."
+    },
+    "color_invalid_type": {
+      "message": "Kolore-formatu baliogabea: hiztegia edo zerrenda espero zen, baina {type} jaso da. Eman koloreak hiztegi gisa (XY edo RGB) edo [r, g, b] zerrenda gisa."
+    },
+    "no_target": {
+      "message": "Hautatu gutxienez helburuko argi, gailu, eremu, solairu edo etiketa bat."
+    },
+    "no_target_lights": {
+      "message": "Hautatutako helburuan ez dago ekintza honekin bateragarria den argirik."
+    },
+    "unsupported_entities": {
+      "message": "Entitate hauek ez dira onartutako Aqara gailuak: {entity_list}. Hautatu Zigbee2MQTT edo ZHA bidez konektatutako Aqara T1, T1M, T1 Strip edo T2 bonbillen entitateak soilik."
+    },
+    "no_rgb_entities": {
+      "message": "Hautatutako argietako batek ere ez du RGB kolorea onartzen: {entity_list}. Eszena dinamikoek RGB kolorea onartzen duten argiak behar dituzte."
+    },
+    "entity_not_found_in_any_instance": {
+      "message": "Ez da {entity_id} entitatea aurkitu konfiguratutako Zigbee2MQTT instantzietan. Konfiguratutako instantziak: {instances}. Ziurtatu gailua instantzia horietako batekin parekatuta dagoela."
+    },
+    "user_preset_missing_field": {
+      "message": "{preset} erabiltzaile-aurrezarpenak ez du derrigorrezko eremu hau: {field}. Egiaztatu aurrezarpenaren konfigurazioa."
+    },
+    "user_preset_no_colors": {
+      "message": "{preset} erabiltzaile-aurrezarpenak ez du kolorerik definituta. Gehitu gutxienez kolore bat aurrezarpenari."
+    },
+    "user_preset_no_segments": {
+      "message": "{preset} erabiltzaile-aurrezarpenak ez du segmenturik definituta. Gehitu segmentuen konfigurazioa aurrezarpenari."
+    },
+    "user_preset_no_steps": {
+      "message": "{preset} erabiltzaile-aurrezarpenak ez du urratsik definituta. Gehitu gutxienez urrats bat sekuentziari."
+    },
+    "start_segment_sequence_failed": {
+      "message": "Ezin izan da segmentu-sekuentzia abiarazi {entity_id} entitaterako: {error}. Egiaztatu gailua erabilgarri dagoela eta saiatu berriro."
+    },
+    "music_sync_t1_strip_only": {
+      "message": "Musika-sinkronizazioa T1 LED Strip gailuetan bakarrik onartzen da. {device} gailuak (modeloa: {model}) ez du eginbide hau onartzen."
+    },
+    "solar_steps_required": {
+      "message": "Eguzki-moduak gutxienez 2 eguzki-urrats definituta izatea behar du."
+    },
+    "invalid_solar_preset": {
+      "message": "`{preset}` aurrezarpena ez da eguzki-aurrezarpen baliozkoa."
+    }
+  },
+  "issues": {
+    "z2m_bridge_not_responding": {
+      "title": "Zigbee2MQTT zubiak ez du erantzuten",
+      "description": "Zigbee2MQTT zubiak ez du erantzun 2 minutu igaro ondoren. Egiaztatu Zigbee2MQTT martxan dagoela eta konfiguratutako oinarrizko gaia (`{base_topic}`) zure Z2M konfigurazioarekin bat datorrela. Oinarrizko gaia eguneratzeko, hautatu Berriro konfiguratu hemen: Ezarpenak > Gailuak eta zerbitzuak > Aqara Advanced Lighting."
+    },
+    "zha_not_installed": {
+      "title": "ZHA integrazioa ez dago erabilgarri",
+      "description": "Aqara Advanced Lighting ZHA backend-a erabiltzeko konfiguratuta dago, baina ezin izan da ZHA integrazioa aurkitu. Instalatu ZHA integrazioa edo konfiguratu berriro integrazio hau Zigbee2MQTT backend-a erabiltzeko, hemen: Ezarpenak > Gailuak eta zerbitzuak > Aqara Advanced Lighting > Berriro konfiguratu."
+    }
+  },
+  "services": {
+    "set_dynamic_effect": {
+      "name": "Ezarri efektu dinamikoa",
+      "description": "Aktibatu RGB efektu dinamiko bat Aqara argietan. Erabili Aqara aplikazioko aurrezarpenak edo sortu efektu pertsonalizatuak, gehienez 8 kolorerekin.",
+      "fields": {
+        "entity_id": {
+          "name": "Argi-entitatea",
+          "description": "Kontrolatu beharreko argi-entitatea edo taldea."
+        },
+        "preset": {
+          "name": "Efektu aurrezarria",
+          "description": "Aukeratu Aqara mugikorreko aplikazioko efektu aurrezarri bat."
+        },
+        "effect": {
+          "name": "Efektu mota",
+          "description": "Aktibatu beharreko efektu dinamikoaren eredua."
+        },
+        "speed": {
+          "name": "Abiadura",
+          "description": "Animazioaren abiadura (1-100%)."
+        },
+        "color_1": {
+          "name": "1. kolorea",
+          "description": "Efektuaren lehen kolorea (derrigorrezkoa aurrezarpenik erabiltzen ez bada)."
+        },
+        "color_2": {
+          "name": "2. kolorea",
+          "description": "Efektuaren bigarren kolorea (aukerakoa)."
+        },
+        "color_3": {
+          "name": "3. kolorea",
+          "description": "Efektuaren hirugarren kolorea (aukerakoa)."
+        },
+        "color_4": {
+          "name": "4. kolorea",
+          "description": "Efektuaren laugarren kolorea (aukerakoa)."
+        },
+        "color_5": {
+          "name": "5. kolorea",
+          "description": "Efektuaren bosgarren kolorea (aukerakoa)."
+        },
+        "color_6": {
+          "name": "6. kolorea",
+          "description": "Efektuaren seigarren kolorea (aukerakoa)."
+        },
+        "color_7": {
+          "name": "7. kolorea",
+          "description": "Efektuaren zazpigarren kolorea (aukerakoa)."
+        },
+        "color_8": {
+          "name": "8. kolorea",
+          "description": "Efektuaren zortzigarren kolorea (aukerakoa)."
+        },
+        "segments": {
+          "name": "Segmentuak",
+          "description": "T1 Strip-erako bakarrik: efektua aplikatu beharreko segmentuak."
+        },
+        "brightness": {
+          "name": "Distira",
+          "description": "Efektuaren distira-maila (1-100%)."
+        },
+        "turn_on": {
+          "name": "Piztu argia",
+          "description": "Piztu argia automatikoki efektua aplikatu aurretik."
+        },
+        "sync": {
+          "name": "Sinkronizatuta",
+          "description": "Hainbat argi hautatzean, aplikatu efektua argi guztiei aldi berean, taldeko efektu sinkronizatuak lortzeko."
+        },
+        "z2m_base_topic": {
+          "name": "Z2M oinarrizko gaia (zaharkitua)",
+          "description": "Zaharkitua: eremu hau ez da jada erabiltzen. Backend-eko gai zuzena automatikoki zehazten da zure integrazioaren konfiguraziotik."
+        }
+      }
+    },
+    "stop_effect": {
+      "name": "Gelditu efektua",
+      "description": "Gelditu uneko RGB efektu dinamikoa edo segmentu-eredua, eta itzuli argia aurreko egoerara. Aurreko egoerarik gordeta ez badago, efektua gelditu egiten da argiaren egoera aldatu gabe.",
+      "fields": {
+        "entity_id": {
+          "name": "Argi-entitatea",
+          "description": "Kontrolatu beharreko argi-entitatea edo taldea."
+        },
+        "restore_state": {
+          "name": "Leheneratu egoera",
+          "description": "Itzuli argia efektuaren aurreko egoerara (distira, kolorea, tenperatura)."
+        },
+        "z2m_base_topic": {
+          "name": "Z2M oinarrizko gaia (zaharkitua)",
+          "description": "Zaharkitua: eremu hau ez da jada erabiltzen. Backend-eko gai zuzena automatikoki zehazten da zure integrazioaren konfiguraziotik."
+        }
+      }
+    },
+    "set_segment_pattern": {
+      "name": "Ezarri segmentu-eredua",
+      "description": "Ezarri segmentuen kolore indibidualak T1M eta T1 Strip argietan. Erabili Aqara aplikazioko aurrezarpenak edo sortu eredu pertsonalizatuak.",
+      "fields": {
+        "entity_id": {
+          "name": "Argi-entitatea",
+          "description": "Kontrolatu beharreko argi-entitatea edo taldea."
+        },
+        "preset": {
+          "name": "Eredu aurrezarria",
+          "description": "Aukeratu Aqara mugikorreko aplikazioko segmentu-eredu aurrezarri bat."
+        },
+        "segment_colors": {
+          "name": "Segmentuen koloreak",
+          "description": "Segmentu/kolore bikoteen zerrenda. Sarrera bakoitzak segmentu bat eta haren RGB kolorea zehazten ditu."
+        },
+        "brightness": {
+          "name": "Distira",
+          "description": "Ereduaren distira-maila (1-100%)."
+        },
+        "turn_on": {
+          "name": "Piztu argia",
+          "description": "Piztu argia automatikoki eredua aplikatu aurretik."
+        },
+        "turn_off_unspecified": {
+          "name": "Itzali zehaztu gabeko segmentuak",
+          "description": "Itzali ereduan zehaztu gabeko segmentuak."
+        },
+        "sync": {
+          "name": "Sinkronizatuta",
+          "description": "Hainbat argi hautatzean, aplikatu eredua argi guztiei aldi berean, taldeko efektu sinkronizatuak lortzeko."
+        },
+        "z2m_base_topic": {
+          "name": "Z2M oinarrizko gaia (zaharkitua)",
+          "description": "Zaharkitua: eremu hau ez da jada erabiltzen. Backend-eko gai zuzena automatikoki zehazten da zure integrazioaren konfiguraziotik."
+        }
+      }
+    },
+    "create_gradient": {
+      "name": "Sortu gradientea",
+      "description": "Sortu kolore-gradiente leun bat segmentuetan zehar T1M eta T1 Strip argietan. Erabili 2-6 kolore gradienterako.",
+      "fields": {
+        "entity_id": {
+          "name": "Argi-entitatea",
+          "description": "Kontrolatu beharreko argi-entitatea edo taldea."
+        },
+        "color_1": {
+          "name": "1. kolorea",
+          "description": "Gradientearen lehen kolorea (derrigorrezkoa)."
+        },
+        "color_2": {
+          "name": "2. kolorea",
+          "description": "Gradientearen bigarren kolorea (derrigorrezkoa)."
+        },
+        "color_3": {
+          "name": "3. kolorea",
+          "description": "Gradientearen hirugarren kolorea (aukerakoa)."
+        },
+        "color_4": {
+          "name": "4. kolorea",
+          "description": "Gradientearen laugarren kolorea (aukerakoa)."
+        },
+        "color_5": {
+          "name": "5. kolorea",
+          "description": "Gradientearen bosgarren kolorea (aukerakoa)."
+        },
+        "color_6": {
+          "name": "6. kolorea",
+          "description": "Gradientearen seigarren kolorea (aukerakoa)."
+        },
+        "segments": {
+          "name": "Segmentuak",
+          "description": "Gradientea aplikatu beharreko segmentuak. Zehazten ez bada, segmentu guztiei aplikatzen zaie."
+        },
+        "brightness": {
+          "name": "Distira",
+          "description": "Gradientearen distira-maila (1-100%)."
+        },
+        "turn_on": {
+          "name": "Piztu argia",
+          "description": "Piztu argia automatikoki gradientea aplikatu aurretik."
+        },
+        "turn_off_unspecified": {
+          "name": "Itzali zehaztu gabeko segmentuak",
+          "description": "Itzali zehaztu gabeko segmentuak."
+        },
+        "sync": {
+          "name": "Sinkronizatuta",
+          "description": "Hainbat argi hautatzean, aplikatu gradientea argi guztiei aldi berean, taldeko efektu sinkronizatuak lortzeko."
+        },
+        "z2m_base_topic": {
+          "name": "Z2M oinarrizko gaia (zaharkitua)",
+          "description": "Zaharkitua: eremu hau ez da jada erabiltzen. Backend-eko gai zuzena automatikoki zehazten da zure integrazioaren konfiguraziotik."
+        }
+      }
+    },
+    "create_blocks": {
+      "name": "Sortu blokeak",
+      "description": "Sortu tarte berdinetan banatutako kolore-blokeak segmentuetan zehar T1M eta T1 Strip argietan. Erabili 1-6 kolore blokeetarako.",
+      "fields": {
+        "entity_id": {
+          "name": "Argi-entitatea",
+          "description": "Kontrolatu beharreko argi-entitatea edo taldea."
+        },
+        "color_1": {
+          "name": "1. kolorea",
+          "description": "Blokeen lehen kolorea (derrigorrezkoa)."
+        },
+        "color_2": {
+          "name": "2. kolorea",
+          "description": "Blokeen bigarren kolorea (aukerakoa)."
+        },
+        "color_3": {
+          "name": "3. kolorea",
+          "description": "Blokeen hirugarren kolorea (aukerakoa)."
+        },
+        "color_4": {
+          "name": "4. kolorea",
+          "description": "Blokeen laugarren kolorea (aukerakoa)."
+        },
+        "color_5": {
+          "name": "5. kolorea",
+          "description": "Blokeen bosgarren kolorea (aukerakoa)."
+        },
+        "color_6": {
+          "name": "6. kolorea",
+          "description": "Blokeen seigarren kolorea (aukerakoa)."
+        },
+        "segments": {
+          "name": "Segmentuak",
+          "description": "Blokeak aplikatu beharreko segmentuak. Zehazten ez bada, segmentu guztiei aplikatzen zaie."
+        },
+        "brightness": {
+          "name": "Distira",
+          "description": "Blokeen distira-maila (1-100%)."
+        },
+        "turn_on": {
+          "name": "Piztu argia",
+          "description": "Piztu argia automatikoki blokeak aplikatu aurretik."
+        },
+        "expand": {
+          "name": "Hedatu blokeak",
+          "description": "Hedatu blokeak segmentuak modu uniformean betetzeko. false balioa bada, koloreak txandakatzen ditu."
+        },
+        "turn_off_unspecified": {
+          "name": "Itzali zehaztu gabeko segmentuak",
+          "description": "Itzali zehaztu gabeko segmentuak."
+        },
+        "sync": {
+          "name": "Sinkronizatuta",
+          "description": "Hainbat argi hautatzean, aplikatu blokeak argi guztiei aldi berean, taldeko efektu sinkronizatuak lortzeko."
+        },
+        "z2m_base_topic": {
+          "name": "Z2M oinarrizko gaia (zaharkitua)",
+          "description": "Zaharkitua: eremu hau ez da jada erabiltzen. Backend-eko gai zuzena automatikoki zehazten da zure integrazioaren konfiguraziotik."
+        }
+      }
+    },
+    "start_cct_sequence": {
+      "name": "Abiarazi CCT sekuentzia",
+      "description": "Abiarazi CCT (kolore-tenperatura) sekuentzia dinamiko bat Aqara argietan. Erabili sekuentzia aurrezarri bat edo definitu urrats pertsonalizatuak kolore-tenperatura, distira, trantsizio eta egote-denborarekin.",
+      "fields": {
+        "entity_id": {
+          "name": "Argi-entitatea",
+          "description": "Kontrolatu beharreko argi-entitatea edo taldea."
+        },
+        "preset": {
+          "name": "Sekuentzia aurrezarria",
+          "description": "Aukeratu CCT sekuentzia aurrezarri bat."
+        },
+        "turn_on": {
+          "name": "Piztu argia",
+          "description": "Itzalita badago, piztu argia automatikoki sekuentzia abiarazi aurretik."
+        },
+        "sync": {
+          "name": "Sinkronizatuta",
+          "description": "Hainbat argi hautatzean, abiarazi sekuentzia argi guztietan aldi berean, taldeko efektu sinkronizatuak lortzeko."
+        },
+        "loop_mode": {
+          "name": "Begizta modua",
+          "description": "Sekuentzia nola errepikatu behar den."
+        },
+        "loop_count": {
+          "name": "Begizta kopurua",
+          "description": "Sekuentzia zenbat aldiz errepikatu (derrigorrezkoa begizta modua 'Loop X times' denean)."
+        },
+        "end_behavior": {
+          "name": "Amaierako portaera",
+          "description": "Zer egin sekuentzia amaitzen denean."
+        },
+        "z2m_base_topic": {
+          "name": "Z2M oinarrizko gaia (zaharkitua)",
+          "description": "Zaharkitua: eremu hau ez da jada erabiltzen. Backend-eko gai zuzena automatikoki zehazten da zure integrazioaren konfiguraziotik."
+        }
+      }
+    },
+    "stop_cct_sequence": {
+      "name": "Gelditu CCT sekuentzia",
+      "description": "Gelditu Aqara argietan martxan dagoen CCT sekuentzia bat.",
+      "fields": {
+        "entity_id": {
+          "name": "Argi-entitatea",
+          "description": "Kontrolatu beharreko argi-entitatea edo taldea."
+        },
+        "restore_state": {
+          "name": "Leheneratu egoera",
+          "description": "Itzuli argiak sekuentziaren aurreko egoerara. Desgaituta badago, argiek uneko kolorea eta distira mantentzen dituzte."
+        },
+        "z2m_base_topic": {
+          "name": "Z2M oinarrizko gaia (zaharkitua)",
+          "description": "Zaharkitua: eremu hau ez da jada erabiltzen. Backend-eko gai zuzena automatikoki zehazten da zure integrazioaren konfiguraziotik."
+        }
+      }
+    },
+    "pause_cct_sequence": {
+      "name": "Pausatu CCT sekuentzia",
+      "description": "Pausatu Aqara argietan martxan dagoen CCT sekuentzia bat. Sekuentzia uneko egoeran geldituko da berriz ekin arte.",
+      "fields": {
+        "entity_id": {
+          "name": "Argi-entitatea",
+          "description": "Kontrolatu beharreko argi-entitatea edo taldea."
+        },
+        "z2m_base_topic": {
+          "name": "Z2M oinarrizko gaia (zaharkitua)",
+          "description": "Zaharkitua: eremu hau ez da jada erabiltzen. Backend-eko gai zuzena automatikoki zehazten da zure integrazioaren konfiguraziotik."
+        }
+      }
+    },
+    "resume_cct_sequence": {
+      "name": "Berrekin CCT sekuentziari",
+      "description": "Berrekin Aqara argietan pausatutako CCT sekuentzia bati. Sekuentziak pausatu zen lekutik jarraituko du.",
+      "fields": {
+        "entity_id": {
+          "name": "Argi-entitatea",
+          "description": "Kontrolatu beharreko argi-entitatea edo taldea."
+        },
+        "z2m_base_topic": {
+          "name": "Z2M oinarrizko gaia (zaharkitua)",
+          "description": "Zaharkitua: eremu hau ez da jada erabiltzen. Backend-eko gai zuzena automatikoki zehazten da zure integrazioaren konfiguraziotik."
+        }
+      }
+    },
+    "start_segment_sequence": {
+      "name": "Abiarazi RGB segmentu-sekuentzia",
+      "description": "Abiarazi denbora bidez kontrolatutako RGB segmentu-sekuentzia bat T1M/T1 Strip argietan. Sortu eredu dinamikoak denboran zehar koloreak modu pertsonalizatuan aktibatuz. Erabili aurrezarpenak edo sortu sekuentzia pertsonalizatuak.",
+      "fields": {
+        "entity_id": {
+          "name": "Argi-entitatea",
+          "description": "Kontrolatu beharreko argi-entitatea edo taldea."
+        },
+        "preset": {
+          "name": "Sekuentzia aurrezarria",
+          "description": "Aukeratu segmentu-sekuentzia aurrezarri bat."
+        },
+        "turn_on": {
+          "name": "Piztu argia",
+          "description": "Une honetan itzalita badago, piztu argia sekuentzia abiarazi aurretik."
+        },
+        "sync": {
+          "name": "Hasiera sinkronizatua",
+          "description": "Abiarazi sekuentzia argi guztietan aldi berean (taldeetarako gomendatua)."
+        },
+        "brightness": {
+          "name": "Distira-balioaren gainidazketa",
+          "description": "Gainidatzi sekuentzia osoaren distira (1-100%). Sekuentziaren hasieran behin aplikatzen da. Utzi hutsik gailuaren uneko distira mantentzeko."
+        },
+        "loop_mode": {
+          "name": "Begizta modua",
+          "description": "Sekuentzia nola errepikatu behar den."
+        },
+        "loop_count": {
+          "name": "Begizta kopurua",
+          "description": "Sekuentzia zenbat aldiz errepikatu (derrigorrezkoa begizta modua 'Loop X times' denean)."
+        },
+        "end_behavior": {
+          "name": "Amaierako portaera",
+          "description": "Zer egin sekuentzia amaitzen denean."
+        },
+        "clear_segments": {
+          "name": "Garbitu segmentuak",
+          "description": "Garbitu segmentu guztiak (beltzean jarri) sekuentzia abiarazi aurretik."
+        },
+        "skip_first_in_loop": {
+          "name": "Saltatu lehen urratsa begiztan",
+          "description": "Saltatu lehen urratsa errepikatzean. Errepikatu behar ez den hasierako eredu bat ezartzeko erabilgarria."
+        },
+        "z2m_base_topic": {
+          "name": "Z2M oinarrizko gaia (zaharkitua)",
+          "description": "Zaharkitua: eremu hau ez da jada erabiltzen. Backend-eko gai zuzena automatikoki zehazten da zure integrazioaren konfiguraziotik."
+        }
+      }
+    },
+    "stop_segment_sequence": {
+      "name": "Gelditu RGB segmentu-sekuentzia",
+      "description": "Gelditu T1M/T1 Strip argietan martxan dagoen RGB segmentu-sekuentzia bat.",
+      "fields": {
+        "entity_id": {
+          "name": "Argi-entitatea",
+          "description": "Kontrolatu beharreko argi-entitatea edo taldea."
+        },
+        "restore_state": {
+          "name": "Leheneratu egoera",
+          "description": "Itzuli argiak sekuentziaren aurreko egoerara. Desgaituta badago, argiek uneko kolorea eta distira mantentzen dituzte."
+        },
+        "z2m_base_topic": {
+          "name": "Z2M oinarrizko gaia (zaharkitua)",
+          "description": "Zaharkitua: eremu hau ez da jada erabiltzen. Backend-eko gai zuzena automatikoki zehazten da zure integrazioaren konfiguraziotik."
+        }
+      }
+    },
+    "pause_segment_sequence": {
+      "name": "Pausatu RGB segmentu-sekuentzia",
+      "description": "Pausatu T1M/T1 Strip argietan martxan dagoen RGB segmentu-sekuentzia bat. Sekuentzia uneko egoeran geldituko da berriz ekin arte.",
+      "fields": {
+        "entity_id": {
+          "name": "Argi-entitatea",
+          "description": "Kontrolatu beharreko argi-entitatea edo taldea."
+        },
+        "z2m_base_topic": {
+          "name": "Z2M oinarrizko gaia (zaharkitua)",
+          "description": "Zaharkitua: eremu hau ez da jada erabiltzen. Backend-eko gai zuzena automatikoki zehazten da zure integrazioaren konfiguraziotik."
+        }
+      }
+    },
+    "resume_segment_sequence": {
+      "name": "Berrekin RGB segmentu-sekuentziari",
+      "description": "Berrekin T1M/T1 Strip argietan pausatutako RGB segmentu-sekuentzia bati. Sekuentziak pausatu zen lekutik jarraituko du.",
+      "fields": {
+        "entity_id": {
+          "name": "Argi-entitatea",
+          "description": "Kontrolatu beharreko argi-entitatea edo taldea."
+        },
+        "z2m_base_topic": {
+          "name": "Z2M oinarrizko gaia (zaharkitua)",
+          "description": "Zaharkitua: eremu hau ez da jada erabiltzen. Backend-eko gai zuzena automatikoki zehazten da zure integrazioaren konfiguraziotik."
+        }
+      }
+    },
+    "start_dynamic_scene": {
+      "name": "Abiarazi eszena dinamikoa",
+      "description": "Abiarazi eszena dinamiko bat helburuko argietan, kolore-trantsizio motelekin. Giro-argiztapena sortzen du koloreak txandakatuz, denbora eta argi anitzen arteko banaketa konfiguragarriekin.",
+      "fields": {
+        "entity_id": {
+          "name": "Argi-entitatea",
+          "description": "Kontrolatu beharreko argi-entitatea edo taldea."
+        },
+        "preset": {
+          "name": "Eszena aurrezarria",
+          "description": "Aukeratu eszena dinamiko aurrezarri bat edo zure aurrezarpen pertsonalizatuaren izena."
+        },
+        "color_1": {
+          "name": "1. kolorea",
+          "description": "Eszenaren lehen kolorea (derrigorrezkoa aurrezarpenik erabiltzen ez bada). Ezarri x, y (CIE koordenatuak) eta brightness_pct (1-100%)."
+        },
+        "color_2": {
+          "name": "2. kolorea",
+          "description": "Eszenaren bigarren kolorea. Ezarri x, y (CIE koordenatuak) eta brightness_pct (1-100%)."
+        },
+        "color_3": {
+          "name": "3. kolorea",
+          "description": "Eszenaren hirugarren kolorea. Ezarri x, y (CIE koordenatuak) eta brightness_pct (1-100%)."
+        },
+        "color_4": {
+          "name": "4. kolorea",
+          "description": "Eszenaren laugarren kolorea. Ezarri x, y (CIE koordenatuak) eta brightness_pct (1-100%)."
+        },
+        "color_5": {
+          "name": "5. kolorea",
+          "description": "Eszenaren bosgarren kolorea. Ezarri x, y (CIE koordenatuak) eta brightness_pct (1-100%)."
+        },
+        "color_6": {
+          "name": "6. kolorea",
+          "description": "Eszenaren seigarren kolorea. Ezarri x, y (CIE koordenatuak) eta brightness_pct (1-100%)."
+        },
+        "color_7": {
+          "name": "7. kolorea",
+          "description": "Eszenaren zazpigarren kolorea. Ezarri x, y (CIE koordenatuak) eta brightness_pct (1-100%)."
+        },
+        "color_8": {
+          "name": "8. kolorea",
+          "description": "Eszenaren zortzigarren kolorea. Ezarri x, y (CIE koordenatuak) eta brightness_pct (1-100%)."
+        },
+        "transition_time": {
+          "name": "Trantsizio-denbora",
+          "description": "Kolore-trantsizioen denbora, segundotan (30-3600 segundo)."
+        },
+        "hold_time": {
+          "name": "Egote-denbora",
+          "description": "Kolore bakoitza trantsizioa egin aurretik mantentzeko denbora, segundotan (0-3600 segundo)."
+        },
+        "distribution_mode": {
+          "name": "Koloreen esleipena",
+          "description": "Koloreak argien artean nola esleitzen eta txandakatzen diren."
+        },
+        "offset_delay": {
+          "name": "Trantsizioen mailakatzea",
+          "description": "Argi bakoitzaren kolore-trantsizioen arteko atzerapena, segundotan (0-10 segundo). Uhin-efektu mailakatua sortzen du."
+        },
+        "random_order": {
+          "name": "Ausazko argi-ordena",
+          "description": "Ausaz aldatu argien trantsizio-ordena."
+        },
+        "loop_mode": {
+          "name": "Begizta modua",
+          "description": "Eszena nola errepikatu behar den."
+        },
+        "loop_count": {
+          "name": "Begizta kopurua",
+          "description": "Eszena zenbat aldiz errepikatu (derrigorrezkoa begizta modua 'Loop X times' denean)."
+        },
+        "end_behavior": {
+          "name": "Amaierako portaera",
+          "description": "Zer egin eszena amaitzen denean."
+        },
+        "static": {
+          "name": "Modu estatikoa",
+          "description": "Aplikatu eszenaren koloreak behin, trantsizio-begiztarik abiarazi gabe."
+        },
+        "audio_entity": {
+          "name": "Audio-sentsorearen entitatea",
+          "description": "Argiztapen erreaktiborako audio-detekzioa ematen duen sentsore bitarraren entitatea."
+        },
+        "audio_sensitivity": {
+          "name": "Audio-sentikortasuna",
+          "description": "Audio-detekzioaren sentikortasuna (1-100%)."
+        },
+        "audio_color_advance": {
+          "name": "Koloreen aurrerapen modua",
+          "description": "Koloreak audioari erantzunez nola aldatzen diren. Aukerak: on_onset (kolore-zikloa: aldatzen da soinu-hasiera bakoitza detektatzean), continuous (kolore-ziklo leuna), beat_predictive (erritmo-kolpeak aurreikusi eta aldez aurretik abiarazten ditu), intensity_breathing (audioaren intentsitateak modulatutako distira), onset_flash (distira-keinua: soinu-hasiera bakoitzean distira handitzen du)."
+        },
+        "audio_transition_speed": {
+          "name": "Audio-trantsizioaren abiadura",
+          "description": "Kolore-trantsizioen abiadura audioak gidatzen dituenean (1-100%)."
+        },
+        "audio_brightness_curve": {
+          "name": "Distiraren erantzun-kurba",
+          "description": "Energia distirara nola mapatzen den (linear/logarithmic/exponential, edo null desgaitzeko)."
+        },
+        "audio_brightness_min": {
+          "name": "Gutxieneko distira",
+          "description": "Gutxieneko distira-ehunekoa audioa isila denean (1-100)."
+        },
+        "audio_brightness_max": {
+          "name": "Gehieneko distira",
+          "description": "Gehieneko distira-ehunekoa audioa ozena denean (1-100)."
+        },
+        "audio_detection_mode": {
+          "name": "Detekzio modua",
+          "description": "Audio-detekzioaren algoritmoa. spectral_flux genero guztietan dabil ondo; bass_energy musika erritmikorako optimizatuta dago."
+        },
+        "audio_frequency_zone": {
+          "name": "Maiztasun-zonen banaketa",
+          "description": "Esleitu maiztasun-banda desberdinak argi desberdinei. 3 argi edo gehiago behar ditu."
+        },
+        "audio_silence_behavior": {
+          "name": "Isiltasuneko portaera",
+          "description": "Isiltasuna detektatzean nola jokatu: slow_cycle (paleta pixkanaka txandakatu), hold (izoztu), decay_min (pixkanaka jaitsi gutxieneko mailaraino), decay_mid (pixkanaka jaitsi erdiko mailaraino)."
+        },
+        "audio_prediction_aggressiveness": {
+          "name": "Iragarpenaren oldarkortasuna",
+          "description": "Erritmo-kolpeen iragarleak trantsizioak zenbateraino aurreratzen dituen (1-100%). beat_predictive moduan bakarrik erabiltzen da."
+        },
+        "audio_latency_compensation_ms": {
+          "name": "Latentzia-konpentsazioa",
+          "description": "Audio-prozesamenduaren latentzia konpentsatzeko milisegundoak (0-500ms). beat_predictive moduan bakarrik erabiltzen da."
+        },
+        "audio_color_by_frequency": {
+          "name": "Kolorea maiztasunaren arabera",
+          "description": "Mapatu zentroide espektrala paletako posiziora. Maiztasun baxuek kolore beroak hautatzen dituzte, eta altuek kolore hotzak."
+        },
+        "audio_rolloff_brightness": {
+          "name": "Rolloff distira",
+          "description": "Eskalatu distira rolloff espektralaren arabera. Tinbre distiratsuagoek argi distiratsuagoak sortzen dituzte."
+        }
+      }
+    },
+    "stop_dynamic_scene": {
+      "name": "Gelditu eszena dinamikoa",
+      "description": "Gelditu helburuko argietan martxan dauden eszena dinamikoak.",
+      "fields": {
+        "entity_id": {
+          "name": "Argi-entitatea",
+          "description": "Kontrolatu beharreko argi-entitatea edo taldea."
+        },
+        "restore_state": {
+          "name": "Leheneratu egoera",
+          "description": "Itzuli argiak eszenaren aurreko egoerara."
+        }
+      }
+    },
+    "pause_dynamic_scene": {
+      "name": "Pausatu eszena dinamikoa",
+      "description": "Pausatu helburuko argietan martxan dauden eszena dinamikoak. Argiek uneko kolorea mantentzen dute berriz ekin arte.",
+      "fields": {
+        "entity_id": {
+          "name": "Argi-entitatea",
+          "description": "Kontrolatu beharreko argi-entitatea edo taldea."
+        }
+      }
+    },
+    "resume_dynamic_scene": {
+      "name": "Berrekin eszena dinamikoari",
+      "description": "Berrekin helburuko argietan pausatutako eszena dinamikoei. Eszenak pausatu zen lekutik jarraitzen du.",
+      "fields": {
+        "entity_id": {
+          "name": "Argi-entitatea",
+          "description": "Kontrolatu beharreko argi-entitatea edo taldea."
+        }
+      }
+    },
+    "set_music_sync": {
+      "name": "Ezarri musika-sinkronizazioa",
+      "description": "Gaitu edo desgaitu audioari erantzuten dion musika-sinkronizazio modua T1 LED Strip gailuetan. Tirak giroko soinuari erantzuten dio hautatutako efektuarekin eta sentikortasunarekin.",
+      "fields": {
+        "entity_id": {
+          "name": "Argi-entitatea",
+          "description": "Kontrolatu beharreko T1 LED Strip entitatea."
+        },
+        "enabled": {
+          "name": "Gaituta",
+          "description": "Piztu edo itzali musika-sinkronizazioa."
+        },
+        "sensitivity": {
+          "name": "Sentikortasuna",
+          "description": "Audio-sentikortasunaren maila (low edo high)."
+        },
+        "audio_effect": {
+          "name": "Audio-efektua",
+          "description": "Erabili beharreko audioari erantzuten dion efektu-eredua."
+        }
+      }
+    }
+  }
+}
