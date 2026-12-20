@@ -1,0 +1,879 @@
+{
+  "device_automation": {
+    "trigger_type": {
+      "cct_sequence_started": "Secuencia CCT iniciada",
+      "cct_sequence_completed": "Secuencia CCT completada",
+      "cct_sequence_stopped": "Secuencia CCT detenida",
+      "cct_sequence_step_changed": "Cambio de paso en la secuencia CCT",
+      "cct_sequence_paused": "Secuencia CCT pausada",
+      "cct_sequence_resumed": "Secuencia CCT reanudada",
+      "segment_sequence_started": "Secuencia de segmentos iniciada",
+      "segment_sequence_completed": "Secuencia de segmentos completada",
+      "segment_sequence_stopped": "Secuencia de segmentos detenida",
+      "segment_sequence_step_changed": "Cambio de paso en la secuencia de segmentos",
+      "segment_sequence_paused": "Secuencia de segmentos pausada",
+      "segment_sequence_resumed": "Secuencia de segmentos reanudada",
+      "effect_activated": "Efecto dinámico activado",
+      "effect_stopped": "Efecto dinámico detenido",
+      "dynamic_scene_started": "Escena dinámica iniciada",
+      "dynamic_scene_paused": "Escena dinámica pausada",
+      "dynamic_scene_resumed": "Escena dinámica reanudada",
+      "dynamic_scene_stopped": "Escena dinámica detenida",
+      "dynamic_scene_loop_completed": "Bucle de escena dinámica completado",
+      "dynamic_scene_finished": "Escena dinámica finalizada",
+      "music_sync_enabled": "Sincronización con la música activada",
+      "music_sync_disabled": "Sincronización con la música desactivada"
+    },
+    "condition_type": {
+      "cct_sequence_running": "La secuencia CCT está en ejecución",
+      "cct_sequence_paused": "La secuencia CCT está en pausa",
+      "segment_sequence_running": "La secuencia de segmentos está en ejecución",
+      "segment_sequence_paused": "La secuencia de segmentos está en pausa",
+      "effect_active": "El efecto dinámico está activo",
+      "dynamic_scene_running": "La escena dinámica está en ejecución",
+      "dynamic_scene_paused": "La escena dinámica está en pausa",
+      "music_sync_active": "La sincronización con la música está activa"
+    },
+    "extra_fields": {
+      "preset": "Filtro de preajustes"
+    }
+  },
+  "config": {
+    "step": {
+      "user": {
+        "title": "Configurar Aqara Advanced Lighting",
+        "description": "Elige cómo se conectan tus luces Aqara a Home Assistant.",
+        "data": {
+          "backend_type": "Método de conexión"
+        },
+        "data_description": {
+          "backend_type": "Selecciona cómo están conectadas tus luces Aqara. Zigbee2MQTT usa MQTT y ZHA usa la integración Zigbee integrada."
+        }
+      },
+      "z2m": {
+        "title": "Configurar Zigbee2MQTT",
+        "description": "Configura la conexión de Zigbee2MQTT para tus luces Aqara.",
+        "data": {
+          "z2m_base_topic": "Tema base de Zigbee2MQTT"
+        },
+        "data_description": {
+          "z2m_base_topic": "Tema base MQTT de tu instancia de Zigbee2MQTT. Normalmente es 'zigbee2mqtt', salvo que lo hayas cambiado."
+        }
+      },
+      "zha": {
+        "title": "Configurar ZHA",
+        "description": "Se usará la integración ZHA para comunicarse con tus luces Aqara."
+      },
+      "reconfigure": {
+        "title": "Reconfigurar Aqara Advanced Lighting",
+        "description": "Actualiza la configuración de la instancia de Zigbee2MQTT.",
+        "data": {
+          "z2m_base_topic": "Tema base de Zigbee2MQTT"
+        },
+        "data_description": {
+          "z2m_base_topic": "Tema base MQTT de tu instancia de Zigbee2MQTT."
+        }
+      }
+    },
+    "error": {
+      "mqtt_not_loaded": "La integración MQTT no está cargada. Configura primero la integración MQTT.",
+      "duplicate_base_topic": "Ya existe una instancia con este tema base de Zigbee2MQTT.",
+      "z2m_not_found": "No se ha encontrado ninguna instancia de Zigbee2MQTT en este tema base. Comprueba que el tema es correcto y que Zigbee2MQTT está en ejecución.",
+      "zha_not_loaded": "La integración ZHA no está cargada. Configura primero ZHA.",
+      "no_aqara_devices": "No se han encontrado luces Aqara compatibles en tu red ZHA.",
+      "unknown": "Se ha producido un error inesperado."
+    },
+    "abort": {
+      "already_configured": "Ya hay una instancia configurada con esta configuración.",
+      "zha_no_reconfigure": "Las instancias de ZHA no tienen ajustes que reconfigurar."
+    }
+  },
+  "exceptions": {
+    "integration_not_initialized": {
+      "message": "La integración Aqara Advanced Lighting no está inicializada. Comprueba que la integración está bien configurada."
+    },
+    "components_not_initialized": {
+      "message": "Los componentes de la integración no están inicializados. Recarga la integración o reinicia Home Assistant."
+    },
+    "cct_manager_not_initialized": {
+      "message": "El gestor de secuencias CCT no está inicializado. Recarga la integración."
+    },
+    "segment_manager_not_initialized": {
+      "message": "El gestor de secuencias de segmentos RGB no está inicializado. Recarga la integración."
+    },
+    "device_no_segment_support": {
+      "message": "El dispositivo {entity_id} no admite secuencias de segmentos RGB. Solo las lámparas de techo T1M y las tiras LED T1 admiten esta función."
+    },
+    "step_requires_colors": {
+      "message": "El paso {step} requiere al menos un color. Añade color_1 para este paso."
+    },
+    "mqtt_client_not_initialized": {
+      "message": "El cliente MQTT no está inicializado. Comprueba tu configuración de MQTT y recarga la integración."
+    },
+    "invalid_preset": {
+      "message": "Preajuste no válido: {preset}. Selecciona un preajuste válido de la lista."
+    },
+    "preset_name_duplicate": {
+      "message": "Ya existe un preajuste con este nombre. Elige otro nombre."
+    },
+    "effect_required": {
+      "message": "El tipo de efecto es obligatorio si no se usa un preajuste. Especifica el tipo de efecto que se usará."
+    },
+    "speed_required": {
+      "message": "La velocidad del efecto es obligatoria si no se usa un preajuste. Especifica la velocidad (1-100)."
+    },
+    "color_required": {
+      "message": "Se necesita al menos un color (color_1) si no se usa un preajuste. Selecciona al menos un color."
+    },
+    "invalid_effect_type": {
+      "message": "Tipo de efecto no válido: {effect}. Este efecto no es compatible. Elige uno de los efectos disponibles para tu dispositivo."
+    },
+    "preset_not_compatible": {
+      "message": "El preajuste {preset} no es compatible con el dispositivo {device} (modelo: {model}). Selecciona un preajuste diseñado para este tipo de dispositivo."
+    },
+    "effect_not_supported": {
+      "message": "El dispositivo {device} no admite el efecto {effect}. {reason}"
+    },
+    "audio_effect_t2_not_supported": {
+      "message": "Los efectos reactivos al audio no son compatibles con los dispositivos T2 ({device}). Solo los dispositivos T1M y T1 Strip admiten la modulación de efectos reactiva al audio, porque T2 reinicia el efecto al cambiar la velocidad."
+    },
+    "segment_addressing_not_supported": {
+      "message": "El dispositivo {device} no admite el direccionamiento de segmentos. Solo las lámparas de techo T1M y las tiras LED T1 admiten esta función."
+    },
+    "segment_colors_required": {
+      "message": "Debe especificarse un preajuste o segment_colors. Selecciona un preajuste o indica los colores de los segmentos."
+    },
+    "loop_count_required": {
+      "message": "El número de bucles es obligatorio cuando el modo de bucle es \"count\". Especifica cuántas veces se repetirá la secuencia."
+    },
+    "step_incomplete": {
+      "message": "El paso {step} está incompleto. Deben indicarse todos los campos (temperatura de color, brillo, tiempo de transición y tiempo de permanencia) para cada paso."
+    },
+    "step_required": {
+      "message": "Se necesita al menos un paso. Configura el paso 1 con todos los campos obligatorios."
+    },
+    "invalid_sequence_configuration": {
+      "message": "Configuración de secuencia no válida: {error}. Comprueba que los valores de los pasos están dentro de los rangos válidos."
+    },
+    "publish_pattern_failed": {
+      "message": "No se ha podido publicar el patrón de segmentos en {device}. Comprueba que el dispositivo está disponible e inténtalo de nuevo."
+    },
+    "publish_gradient_failed": {
+      "message": "No se ha podido publicar el degradado en {device}. Comprueba que el dispositivo está disponible e inténtalo de nuevo."
+    },
+    "publish_blocks_failed": {
+      "message": "No se ha podido publicar el patrón de bloques en {device}. Comprueba que el dispositivo está disponible e inténtalo de nuevo."
+    },
+    "start_sequence_failed": {
+      "message": "No se ha podido iniciar la secuencia CCT para {entity}. Comprueba que la luz está disponible e inténtalo de nuevo."
+    },
+    "stop_sequence_failed": {
+      "message": "No se ha podido detener la secuencia CCT para {entity}. Es posible que la secuencia ya haya terminado."
+    },
+    "device_not_found": {
+      "message": "No se ha encontrado el dispositivo {device} en el registro de Zigbee2MQTT. Asegúrate de que el dispositivo está bien emparejado."
+    },
+    "invalid_backup_structure": {
+      "message": "La estructura del archivo de copia de seguridad no es válida o está dañada. Asegúrate de usar un archivo válido de copia de seguridad de preajustes exportado desde esta integración."
+    },
+    "unsupported_backup_version": {
+      "message": "Esta versión de la integración no admite la versión {version} de la copia de seguridad. Exporta un nuevo archivo de copia de seguridad o actualiza la integración."
+    },
+    "invalid_preset_type": {
+      "message": "Se ha encontrado un tipo de preajuste no válido en el archivo de copia de seguridad. Es posible que el archivo esté dañado o no sea compatible."
+    },
+    "missing_preset_fields": {
+      "message": "Faltan campos obligatorios en el preajuste: {fields}. Es posible que el archivo de copia de seguridad esté dañado o sea de una versión incompatible."
+    },
+    "invalid_color_format": {
+      "message": "Formato de color no válido en el preajuste. Los colores deben estar en formato XY con coordenadas x e y. Es posible que el archivo de copia de seguridad sea de una versión anterior."
+    },
+    "invalid_preset_structure": {
+      "message": "La estructura de preajustes del archivo de copia de seguridad no es válida. Es posible que el archivo esté dañado o sea de una versión incompatible."
+    },
+    "rgb_list_invalid_length": {
+      "message": "La lista RGB debe tener exactamente 3 valores; se han recibido {count}. Indica un color en formato [r, g, b] con tres valores."
+    },
+    "color_dict_invalid_format": {
+      "message": "El diccionario de color debe tener las claves 'x'/'y' (formato XY) o 'r'/'g'/'b' (formato RGB). Usa un formato de color válido."
+    },
+    "color_invalid_type": {
+      "message": "Formato de color no válido: se esperaba un diccionario o una lista y se ha recibido {type}. Indica los colores como diccionario (XY o RGB) o como lista [r, g, b]."
+    },
+    "no_target": {
+      "message": "Selecciona al menos una luz, un dispositivo, un área, una planta o una etiqueta de destino."
+    },
+    "no_target_lights": {
+      "message": "El destino seleccionado no contiene ninguna luz compatible con esta acción."
+    },
+    "unsupported_entities": {
+      "message": "Las siguientes entidades no son dispositivos Aqara compatibles: {entity_list}. Selecciona solo entidades Aqara T1, T1M, T1 Strip o de bombillas T2 conectadas mediante Zigbee2MQTT o ZHA."
+    },
+    "no_rgb_entities": {
+      "message": "Ninguna de las luces seleccionadas admite color RGB: {entity_list}. Las escenas dinámicas requieren luces con color RGB."
+    },
+    "entity_not_found_in_any_instance": {
+      "message": "No se ha encontrado la entidad {entity_id} en ninguna instancia de Zigbee2MQTT configurada. Instancias configuradas: {instances}. Asegúrate de que el dispositivo está emparejado con una de ellas."
+    },
+    "user_preset_missing_field": {
+      "message": "Al preajuste de usuario {preset} le falta un campo obligatorio: {field}. Comprueba la configuración del preajuste."
+    },
+    "user_preset_no_colors": {
+      "message": "El preajuste de usuario {preset} no tiene colores definidos. Añade al menos un color al preajuste."
+    },
+    "user_preset_no_segments": {
+      "message": "El preajuste de usuario {preset} no tiene segmentos definidos. Añade la configuración de segmentos al preajuste."
+    },
+    "user_preset_no_steps": {
+      "message": "El preajuste de usuario {preset} no tiene pasos definidos. Añade al menos un paso a la secuencia."
+    },
+    "start_segment_sequence_failed": {
+      "message": "No se ha podido iniciar la secuencia de segmentos para {entity_id}: {error}. Comprueba que el dispositivo está disponible e inténtalo de nuevo."
+    },
+    "music_sync_t1_strip_only": {
+      "message": "La sincronización con la música solo es compatible con los dispositivos T1 LED Strip. El dispositivo {device} (modelo: {model}) no admite esta función."
+    },
+    "solar_steps_required": {
+      "message": "El modo solar requiere definir al menos 2 pasos solares."
+    },
+    "invalid_solar_preset": {
+      "message": "El preajuste `{preset}` no es un preajuste solar válido."
+    }
+  },
+  "issues": {
+    "z2m_bridge_not_responding": {
+      "title": "El puente de Zigbee2MQTT no responde",
+      "description": "El puente de Zigbee2MQTT no ha respondido tras 2 minutos. Comprueba que Zigbee2MQTT está en ejecución y que el tema base configurado (`{base_topic}`) coincide con tu configuración de Z2M. Puedes actualizar el tema base seleccionando Reconfigurar en Ajustes > Dispositivos y servicios > Aqara Advanced Lighting."
+    },
+    "zha_not_installed": {
+      "title": "La integración ZHA no está disponible",
+      "description": "Aqara Advanced Lighting está configurada para usar el backend ZHA, pero no se ha encontrado la integración ZHA. Instala la integración ZHA o reconfigura esta integración para usar el backend Zigbee2MQTT en Ajustes > Dispositivos y servicios > Aqara Advanced Lighting > Reconfigurar."
+    }
+  },
+  "services": {
+    "set_dynamic_effect": {
+      "name": "Establecer efecto dinámico",
+      "description": "Activa un efecto RGB dinámico en luces Aqara. Usa preajustes de la aplicación Aqara o crea efectos personalizados de hasta 8 colores.",
+      "fields": {
+        "entity_id": {
+          "name": "Entidad de luz",
+          "description": "Entidad de luz o grupo que se va a controlar."
+        },
+        "preset": {
+          "name": "Efecto preestablecido",
+          "description": "Elige un efecto preestablecido de la aplicación móvil de Aqara."
+        },
+        "effect": {
+          "name": "Tipo de efecto",
+          "description": "Patrón de efecto dinámico que se va a activar."
+        },
+        "speed": {
+          "name": "Velocidad",
+          "description": "Velocidad de la animación (1-100%)."
+        },
+        "color_1": {
+          "name": "Color 1",
+          "description": "Primer color del efecto (obligatorio si no se usa un preajuste)."
+        },
+        "color_2": {
+          "name": "Color 2",
+          "description": "Segundo color del efecto (opcional)."
+        },
+        "color_3": {
+          "name": "Color 3",
+          "description": "Tercer color del efecto (opcional)."
+        },
+        "color_4": {
+          "name": "Color 4",
+          "description": "Cuarto color del efecto (opcional)."
+        },
+        "color_5": {
+          "name": "Color 5",
+          "description": "Quinto color del efecto (opcional)."
+        },
+        "color_6": {
+          "name": "Color 6",
+          "description": "Sexto color del efecto (opcional)."
+        },
+        "color_7": {
+          "name": "Color 7",
+          "description": "Séptimo color del efecto (opcional)."
+        },
+        "color_8": {
+          "name": "Color 8",
+          "description": "Octavo color del efecto (opcional)."
+        },
+        "segments": {
+          "name": "Segmentos",
+          "description": "Solo para T1 Strip: segmentos a los que se aplica el efecto."
+        },
+        "brightness": {
+          "name": "Brillo",
+          "description": "Nivel de brillo del efecto (1-100%)."
+        },
+        "turn_on": {
+          "name": "Encender la luz",
+          "description": "Enciende automáticamente la luz antes de aplicar el efecto."
+        },
+        "sync": {
+          "name": "Sincronizado",
+          "description": "Al seleccionar varias luces, aplica el efecto a todas a la vez para conseguir efectos de grupo sincronizados."
+        },
+        "z2m_base_topic": {
+          "name": "Tema base de Z2M (obsoleto)",
+          "description": "Obsoleto: este campo ya no se usa. El tema correcto del backend se determina automáticamente a partir de la configuración de tu integración."
+        }
+      }
+    },
+    "stop_effect": {
+      "name": "Detener efecto",
+      "description": "Detiene el efecto dinámico RGB o el patrón de segmentos actual y restaura la luz a su estado anterior. Si no hay ningún estado anterior guardado, el efecto se detiene sin cambiar el estado de la luz.",
+      "fields": {
+        "entity_id": {
+          "name": "Entidad de luz",
+          "description": "Entidad de luz o grupo que se va a controlar."
+        },
+        "restore_state": {
+          "name": "Restaurar estado",
+          "description": "Restaura la luz a su estado previo al efecto (brillo, color, temperatura)."
+        },
+        "z2m_base_topic": {
+          "name": "Tema base de Z2M (obsoleto)",
+          "description": "Obsoleto: este campo ya no se usa. El tema correcto del backend se determina automáticamente a partir de la configuración de tu integración."
+        }
+      }
+    },
+    "set_segment_pattern": {
+      "name": "Establecer patrón de segmentos",
+      "description": "Establece colores individuales por segmento en luces T1M y T1 Strip. Usa preajustes de la aplicación Aqara o crea patrones personalizados.",
+      "fields": {
+        "entity_id": {
+          "name": "Entidad de luz",
+          "description": "Entidad de luz o grupo que se va a controlar."
+        },
+        "preset": {
+          "name": "Patrón preestablecido",
+          "description": "Elige un patrón de segmentos preestablecido de la aplicación móvil de Aqara."
+        },
+        "segment_colors": {
+          "name": "Colores de los segmentos",
+          "description": "Lista de pares segmento/color. Cada entrada especifica un segmento y su color RGB."
+        },
+        "brightness": {
+          "name": "Brillo",
+          "description": "Nivel de brillo del patrón (1-100%)."
+        },
+        "turn_on": {
+          "name": "Encender la luz",
+          "description": "Enciende automáticamente la luz antes de aplicar el patrón."
+        },
+        "turn_off_unspecified": {
+          "name": "Apagar segmentos no especificados",
+          "description": "Apaga los segmentos no especificados en el patrón."
+        },
+        "sync": {
+          "name": "Sincronizado",
+          "description": "Al seleccionar varias luces, aplica el patrón a todas a la vez para conseguir efectos de grupo sincronizados."
+        },
+        "z2m_base_topic": {
+          "name": "Tema base de Z2M (obsoleto)",
+          "description": "Obsoleto: este campo ya no se usa. El tema correcto del backend se determina automáticamente a partir de la configuración de tu integración."
+        }
+      }
+    },
+    "create_gradient": {
+      "name": "Crear degradado",
+      "description": "Crea un degradado de color suave a lo largo de los segmentos en luces T1M y T1 Strip. Usa de 2 a 6 colores para el degradado.",
+      "fields": {
+        "entity_id": {
+          "name": "Entidad de luz",
+          "description": "Entidad de luz o grupo que se va a controlar."
+        },
+        "color_1": {
+          "name": "Color 1",
+          "description": "Primer color del degradado (obligatorio)."
+        },
+        "color_2": {
+          "name": "Color 2",
+          "description": "Segundo color del degradado (obligatorio)."
+        },
+        "color_3": {
+          "name": "Color 3",
+          "description": "Tercer color del degradado (opcional)."
+        },
+        "color_4": {
+          "name": "Color 4",
+          "description": "Cuarto color del degradado (opcional)."
+        },
+        "color_5": {
+          "name": "Color 5",
+          "description": "Quinto color del degradado (opcional)."
+        },
+        "color_6": {
+          "name": "Color 6",
+          "description": "Sexto color del degradado (opcional)."
+        },
+        "segments": {
+          "name": "Segmentos",
+          "description": "Segmentos a los que se aplica el degradado. Si no se especifica, se aplica a todos los segmentos."
+        },
+        "brightness": {
+          "name": "Brillo",
+          "description": "Nivel de brillo del degradado (1-100%)."
+        },
+        "turn_on": {
+          "name": "Encender la luz",
+          "description": "Enciende automáticamente la luz antes de aplicar el degradado."
+        },
+        "turn_off_unspecified": {
+          "name": "Apagar segmentos no especificados",
+          "description": "Apaga los segmentos no especificados."
+        },
+        "sync": {
+          "name": "Sincronizado",
+          "description": "Al seleccionar varias luces, aplica el degradado a todas a la vez para conseguir efectos de grupo sincronizados."
+        },
+        "z2m_base_topic": {
+          "name": "Tema base de Z2M (obsoleto)",
+          "description": "Obsoleto: este campo ya no se usa. El tema correcto del backend se determina automáticamente a partir de la configuración de tu integración."
+        }
+      }
+    },
+    "create_blocks": {
+      "name": "Crear bloques",
+      "description": "Crea bloques de color espaciados uniformemente a lo largo de los segmentos en luces T1M y T1 Strip. Usa de 1 a 6 colores para los bloques.",
+      "fields": {
+        "entity_id": {
+          "name": "Entidad de luz",
+          "description": "Entidad de luz o grupo que se va a controlar."
+        },
+        "color_1": {
+          "name": "Color 1",
+          "description": "Primer color de los bloques (obligatorio)."
+        },
+        "color_2": {
+          "name": "Color 2",
+          "description": "Segundo color de los bloques (opcional)."
+        },
+        "color_3": {
+          "name": "Color 3",
+          "description": "Tercer color de los bloques (opcional)."
+        },
+        "color_4": {
+          "name": "Color 4",
+          "description": "Cuarto color de los bloques (opcional)."
+        },
+        "color_5": {
+          "name": "Color 5",
+          "description": "Quinto color de los bloques (opcional)."
+        },
+        "color_6": {
+          "name": "Color 6",
+          "description": "Sexto color de los bloques (opcional)."
+        },
+        "segments": {
+          "name": "Segmentos",
+          "description": "Segmentos a los que se aplican los bloques. Si no se especifica, se aplica a todos los segmentos."
+        },
+        "brightness": {
+          "name": "Brillo",
+          "description": "Nivel de brillo de los bloques (1-100%)."
+        },
+        "turn_on": {
+          "name": "Encender la luz",
+          "description": "Enciende automáticamente la luz antes de aplicar los bloques."
+        },
+        "expand": {
+          "name": "Expandir bloques",
+          "description": "Expande los bloques para llenar los segmentos de forma uniforme. Si es false, alterna los colores."
+        },
+        "turn_off_unspecified": {
+          "name": "Apagar segmentos no especificados",
+          "description": "Apaga los segmentos no especificados."
+        },
+        "sync": {
+          "name": "Sincronizado",
+          "description": "Al seleccionar varias luces, aplica los bloques a todas a la vez para conseguir efectos de grupo sincronizados."
+        },
+        "z2m_base_topic": {
+          "name": "Tema base de Z2M (obsoleto)",
+          "description": "Obsoleto: este campo ya no se usa. El tema correcto del backend se determina automáticamente a partir de la configuración de tu integración."
+        }
+      }
+    },
+    "start_cct_sequence": {
+      "name": "Iniciar secuencia CCT",
+      "description": "Inicia una secuencia dinámica de CCT (temperatura de color) en luces Aqara. Usa una secuencia preestablecida o define pasos personalizados con temperatura de color, brillo, transición y tiempo de permanencia.",
+      "fields": {
+        "entity_id": {
+          "name": "Entidad de luz",
+          "description": "Entidad de luz o grupo que se va a controlar."
+        },
+        "preset": {
+          "name": "Secuencia preestablecida",
+          "description": "Elige una secuencia CCT preestablecida."
+        },
+        "turn_on": {
+          "name": "Encender la luz",
+          "description": "Enciende automáticamente la luz antes de iniciar la secuencia si está apagada."
+        },
+        "sync": {
+          "name": "Sincronizado",
+          "description": "Al seleccionar varias luces, inicia la secuencia en todas a la vez para conseguir efectos de grupo sincronizados."
+        },
+        "loop_mode": {
+          "name": "Modo de bucle",
+          "description": "Cómo debe repetirse la secuencia."
+        },
+        "loop_count": {
+          "name": "Número de bucles",
+          "description": "Número de veces que se repite la secuencia (obligatorio cuando el modo de bucle es 'Loop X times')."
+        },
+        "end_behavior": {
+          "name": "Comportamiento al finalizar",
+          "description": "Qué hacer cuando la secuencia termina."
+        },
+        "z2m_base_topic": {
+          "name": "Tema base de Z2M (obsoleto)",
+          "description": "Obsoleto: este campo ya no se usa. El tema correcto del backend se determina automáticamente a partir de la configuración de tu integración."
+        }
+      }
+    },
+    "stop_cct_sequence": {
+      "name": "Detener secuencia CCT",
+      "description": "Detiene una secuencia CCT en ejecución en luces Aqara.",
+      "fields": {
+        "entity_id": {
+          "name": "Entidad de luz",
+          "description": "Entidad de luz o grupo que se va a controlar."
+        },
+        "restore_state": {
+          "name": "Restaurar estado",
+          "description": "Restaura las luces a su estado previo a la secuencia. Si está desactivado, las luces mantienen su color y brillo actuales."
+        },
+        "z2m_base_topic": {
+          "name": "Tema base de Z2M (obsoleto)",
+          "description": "Obsoleto: este campo ya no se usa. El tema correcto del backend se determina automáticamente a partir de la configuración de tu integración."
+        }
+      }
+    },
+    "pause_cct_sequence": {
+      "name": "Pausar secuencia CCT",
+      "description": "Pausa una secuencia CCT en ejecución en luces Aqara. La secuencia se quedará en su estado actual hasta que se reanude.",
+      "fields": {
+        "entity_id": {
+          "name": "Entidad de luz",
+          "description": "Entidad de luz o grupo que se va a controlar."
+        },
+        "z2m_base_topic": {
+          "name": "Tema base de Z2M (obsoleto)",
+          "description": "Obsoleto: este campo ya no se usa. El tema correcto del backend se determina automáticamente a partir de la configuración de tu integración."
+        }
+      }
+    },
+    "resume_cct_sequence": {
+      "name": "Reanudar secuencia CCT",
+      "description": "Reanuda una secuencia CCT pausada en luces Aqara. La secuencia continuará desde donde se pausó.",
+      "fields": {
+        "entity_id": {
+          "name": "Entidad de luz",
+          "description": "Entidad de luz o grupo que se va a controlar."
+        },
+        "z2m_base_topic": {
+          "name": "Tema base de Z2M (obsoleto)",
+          "description": "Obsoleto: este campo ya no se usa. El tema correcto del backend se determina automáticamente a partir de la configuración de tu integración."
+        }
+      }
+    },
+    "start_segment_sequence": {
+      "name": "Iniciar secuencia de segmentos RGB",
+      "description": "Inicia una secuencia temporizada de segmentos RGB en luces T1M/T1 Strip. Crea patrones dinámicos con activación personalizada de colores a lo largo del tiempo. Usa preajustes o crea secuencias personalizadas.",
+      "fields": {
+        "entity_id": {
+          "name": "Entidad de luz",
+          "description": "Entidad de luz o grupo que se va a controlar."
+        },
+        "preset": {
+          "name": "Secuencia preestablecida",
+          "description": "Elige una secuencia de segmentos preestablecida."
+        },
+        "turn_on": {
+          "name": "Encender la luz",
+          "description": "Enciende la luz antes de iniciar la secuencia si está apagada."
+        },
+        "sync": {
+          "name": "Inicio sincronizado",
+          "description": "Inicia la secuencia en todas las luces a la vez (recomendado para grupos)."
+        },
+        "brightness": {
+          "name": "Sustitución del valor de brillo",
+          "description": "Sustituye el brillo de toda la secuencia (1-100%). Se aplica una vez al inicio de la secuencia. Déjalo vacío para mantener el brillo actual del dispositivo."
+        },
+        "loop_mode": {
+          "name": "Modo de bucle",
+          "description": "Cómo debe repetirse la secuencia."
+        },
+        "loop_count": {
+          "name": "Número de bucles",
+          "description": "Número de veces que se repite la secuencia (obligatorio cuando el modo de bucle es 'Loop X times')."
+        },
+        "end_behavior": {
+          "name": "Comportamiento al finalizar",
+          "description": "Qué hacer cuando la secuencia termina."
+        },
+        "clear_segments": {
+          "name": "Borrar segmentos",
+          "description": "Borra todos los segmentos (los pone en negro) antes de iniciar la secuencia."
+        },
+        "skip_first_in_loop": {
+          "name": "Omitir el primer paso en el bucle",
+          "description": "Omite el primer paso al repetir. Útil para establecer un patrón inicial que no debe repetirse."
+        },
+        "z2m_base_topic": {
+          "name": "Tema base de Z2M (obsoleto)",
+          "description": "Obsoleto: este campo ya no se usa. El tema correcto del backend se determina automáticamente a partir de la configuración de tu integración."
+        }
+      }
+    },
+    "stop_segment_sequence": {
+      "name": "Detener secuencia de segmentos RGB",
+      "description": "Detiene una secuencia de segmentos RGB en ejecución en luces T1M/T1 Strip.",
+      "fields": {
+        "entity_id": {
+          "name": "Entidad de luz",
+          "description": "Entidad de luz o grupo que se va a controlar."
+        },
+        "restore_state": {
+          "name": "Restaurar estado",
+          "description": "Restaura las luces a su estado previo a la secuencia. Si está desactivado, las luces mantienen su color y brillo actuales."
+        },
+        "z2m_base_topic": {
+          "name": "Tema base de Z2M (obsoleto)",
+          "description": "Obsoleto: este campo ya no se usa. El tema correcto del backend se determina automáticamente a partir de la configuración de tu integración."
+        }
+      }
+    },
+    "pause_segment_sequence": {
+      "name": "Pausar secuencia de segmentos RGB",
+      "description": "Pausa una secuencia de segmentos RGB en ejecución en luces T1M/T1 Strip. La secuencia se quedará en su estado actual hasta que se reanude.",
+      "fields": {
+        "entity_id": {
+          "name": "Entidad de luz",
+          "description": "Entidad de luz o grupo que se va a controlar."
+        },
+        "z2m_base_topic": {
+          "name": "Tema base de Z2M (obsoleto)",
+          "description": "Obsoleto: este campo ya no se usa. El tema correcto del backend se determina automáticamente a partir de la configuración de tu integración."
+        }
+      }
+    },
+    "resume_segment_sequence": {
+      "name": "Reanudar secuencia de segmentos RGB",
+      "description": "Reanuda una secuencia de segmentos RGB pausada en luces T1M/T1 Strip. La secuencia continuará desde donde se pausó.",
+      "fields": {
+        "entity_id": {
+          "name": "Entidad de luz",
+          "description": "Entidad de luz o grupo que se va a controlar."
+        },
+        "z2m_base_topic": {
+          "name": "Tema base de Z2M (obsoleto)",
+          "description": "Obsoleto: este campo ya no se usa. El tema correcto del backend se determina automáticamente a partir de la configuración de tu integración."
+        }
+      }
+    },
+    "start_dynamic_scene": {
+      "name": "Iniciar escena dinámica",
+      "description": "Inicia una escena dinámica en las luces de destino con transiciones de color lentas. Crea iluminación ambiental alternando colores, con tiempos y reparto entre varias luces configurables.",
+      "fields": {
+        "entity_id": {
+          "name": "Entidad de luz",
+          "description": "Entidad de luz o grupo que se va a controlar."
+        },
+        "preset": {
+          "name": "Escena preestablecida",
+          "description": "Elige una escena dinámica preestablecida o el nombre de tu preajuste personalizado."
+        },
+        "color_1": {
+          "name": "Color 1",
+          "description": "Primer color de la escena (obligatorio si no se usa un preajuste). Establece x, y (coordenadas CIE) y brightness_pct (1-100%)."
+        },
+        "color_2": {
+          "name": "Color 2",
+          "description": "Segundo color de la escena. Establece x, y (coordenadas CIE) y brightness_pct (1-100%)."
+        },
+        "color_3": {
+          "name": "Color 3",
+          "description": "Tercer color de la escena. Establece x, y (coordenadas CIE) y brightness_pct (1-100%)."
+        },
+        "color_4": {
+          "name": "Color 4",
+          "description": "Cuarto color de la escena. Establece x, y (coordenadas CIE) y brightness_pct (1-100%)."
+        },
+        "color_5": {
+          "name": "Color 5",
+          "description": "Quinto color de la escena. Establece x, y (coordenadas CIE) y brightness_pct (1-100%)."
+        },
+        "color_6": {
+          "name": "Color 6",
+          "description": "Sexto color de la escena. Establece x, y (coordenadas CIE) y brightness_pct (1-100%)."
+        },
+        "color_7": {
+          "name": "Color 7",
+          "description": "Séptimo color de la escena. Establece x, y (coordenadas CIE) y brightness_pct (1-100%)."
+        },
+        "color_8": {
+          "name": "Color 8",
+          "description": "Octavo color de la escena. Establece x, y (coordenadas CIE) y brightness_pct (1-100%)."
+        },
+        "transition_time": {
+          "name": "Tiempo de transición",
+          "description": "Tiempo en segundos de las transiciones de color (30-3600 segundos)."
+        },
+        "hold_time": {
+          "name": "Tiempo de permanencia",
+          "description": "Tiempo en segundos que se mantiene cada color antes de la transición (0-3600 segundos)."
+        },
+        "distribution_mode": {
+          "name": "Asignación de colores",
+          "description": "Cómo se asignan y alternan los colores entre las luces."
+        },
+        "offset_delay": {
+          "name": "Escalonado de transiciones",
+          "description": "Retardo en segundos entre la transición de color de cada luz (0-10 segundos). Crea un efecto de onda escalonado."
+        },
+        "random_order": {
+          "name": "Orden aleatorio de las luces",
+          "description": "Elige al azar el orden de transición de las luces."
+        },
+        "loop_mode": {
+          "name": "Modo de bucle",
+          "description": "Cómo debe repetirse la escena."
+        },
+        "loop_count": {
+          "name": "Número de bucles",
+          "description": "Número de veces que se repite la escena (obligatorio cuando el modo de bucle es 'Loop X times')."
+        },
+        "end_behavior": {
+          "name": "Comportamiento al finalizar",
+          "description": "Qué hacer cuando la escena termina."
+        },
+        "static": {
+          "name": "Modo estático",
+          "description": "Aplica los colores de la escena una vez sin iniciar un bucle de transiciones."
+        },
+        "audio_entity": {
+          "name": "Entidad del sensor de audio",
+          "description": "Entidad de sensor binario que proporciona la detección de audio para la iluminación reactiva."
+        },
+        "audio_sensitivity": {
+          "name": "Sensibilidad de audio",
+          "description": "Sensibilidad de la detección de audio (1-100%)."
+        },
+        "audio_color_advance": {
+          "name": "Modo de avance de color",
+          "description": "Cómo cambian los colores en respuesta al audio. Opciones: on_onset (ciclo de color: cambia en cada inicio de sonido detectado), continuous (ciclo de color suave), beat_predictive (predice los golpes rítmicos y se adelanta a ellos), intensity_breathing (brillo modulado por la intensidad del audio), onset_flash (destello: produce un destello de brillo en cada inicio de sonido)."
+        },
+        "audio_transition_speed": {
+          "name": "Velocidad de transición por audio",
+          "description": "Velocidad de las transiciones de color cuando las controla el audio (1-100%)."
+        },
+        "audio_brightness_curve": {
+          "name": "Curva de respuesta del brillo",
+          "description": "Cómo se asigna la energía al brillo (linear/logarithmic/exponential, o null para desactivarlo)."
+        },
+        "audio_brightness_min": {
+          "name": "Brillo mínimo",
+          "description": "Porcentaje de brillo mínimo cuando el audio es bajo (1-100)."
+        },
+        "audio_brightness_max": {
+          "name": "Brillo máximo",
+          "description": "Porcentaje de brillo máximo cuando el audio es alto (1-100)."
+        },
+        "audio_detection_mode": {
+          "name": "Modo de detección",
+          "description": "Algoritmo de detección de audio. spectral_flux funciona con todos los géneros; bass_energy está optimizado para música rítmica."
+        },
+        "audio_frequency_zone": {
+          "name": "Distribución por zonas de frecuencia",
+          "description": "Asigna distintas bandas de frecuencia a distintas luces. Requiere 3 o más luces."
+        },
+        "audio_silence_behavior": {
+          "name": "Comportamiento en silencio",
+          "description": "Comportamiento al detectar silencio: slow_cycle (alternancia gradual de la paleta), hold (congelar), decay_min (atenuar al mínimo), decay_mid (atenuar al punto medio)."
+        },
+        "audio_prediction_aggressiveness": {
+          "name": "Agresividad de la predicción",
+          "description": "Grado en que el predictor de golpes rítmicos adelanta las transiciones (1-100%). Solo se usa en el modo beat_predictive."
+        },
+        "audio_latency_compensation_ms": {
+          "name": "Compensación de latencia",
+          "description": "Milisegundos para compensar la latencia del procesamiento de audio (0-500ms). Solo se usa en el modo beat_predictive."
+        },
+        "audio_color_by_frequency": {
+          "name": "Color por frecuencia",
+          "description": "Asigna el centroide espectral a una posición de la paleta. Las frecuencias bajas seleccionan colores cálidos y las altas, colores fríos."
+        },
+        "audio_rolloff_brightness": {
+          "name": "Brillo por rolloff",
+          "description": "Escala el brillo según el rolloff espectral. Los timbres más brillantes producen luces más brillantes."
+        }
+      }
+    },
+    "stop_dynamic_scene": {
+      "name": "Detener escena dinámica",
+      "description": "Detiene las escenas dinámicas en ejecución en las luces de destino.",
+      "fields": {
+        "entity_id": {
+          "name": "Entidad de luz",
+          "description": "Entidad de luz o grupo que se va a controlar."
+        },
+        "restore_state": {
+          "name": "Restaurar estado",
+          "description": "Restaura las luces a su estado previo a la escena."
+        }
+      }
+    },
+    "pause_dynamic_scene": {
+      "name": "Pausar escena dinámica",
+      "description": "Pausa las escenas dinámicas en ejecución en las luces de destino. Las luces mantienen su color actual hasta que se reanude.",
+      "fields": {
+        "entity_id": {
+          "name": "Entidad de luz",
+          "description": "Entidad de luz o grupo que se va a controlar."
+        }
+      }
+    },
+    "resume_dynamic_scene": {
+      "name": "Reanudar escena dinámica",
+      "description": "Reanuda las escenas dinámicas pausadas en las luces de destino. La escena continúa desde donde se pausó.",
+      "fields": {
+        "entity_id": {
+          "name": "Entidad de luz",
+          "description": "Entidad de luz o grupo que se va a controlar."
+        }
+      }
+    },
+    "set_music_sync": {
+      "name": "Configurar sincronización con la música",
+      "description": "Activa o desactiva el modo de sincronización con la música reactivo al audio en dispositivos T1 LED Strip. La tira reacciona al sonido ambiente con el efecto y la sensibilidad seleccionados.",
+      "fields": {
+        "entity_id": {
+          "name": "Entidad de luz",
+          "description": "Entidad T1 LED Strip que se va a controlar."
+        },
+        "enabled": {
+          "name": "Activado",
+          "description": "Activa o desactiva la sincronización con la música."
+        },
+        "sensitivity": {
+          "name": "Sensibilidad",
+          "description": "Nivel de sensibilidad de audio (low o high)."
+        },
+        "audio_effect": {
+          "name": "Efecto de audio",
+          "description": "Patrón de efecto reactivo al audio que se usará."
+        }
+      }
+    }
+  }
+}
