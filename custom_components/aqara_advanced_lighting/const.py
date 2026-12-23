@@ -92,6 +92,12 @@ MAX_RGB_VALUE: Final = 255
 MODEL_T1M_20_SEGMENT: Final = "lumi.light.acn031"
 MODEL_T1M_26_SEGMENT: Final = "lumi.light.acn032"
 MODEL_T1_STRIP: Final = "lumi.light.acn132"
+MODEL_T2_STRIP: Final = "lumi.models.4447_6212"
+T2_STRIP_CONTROL: Final = "t2_strip_control"
+T2_STRIP_RESULT: Final = "t2_strip_result"
+T2_STRIP_MUSIC_EFFECT: Final = "running"
+T2_STRIP_MAX_SEGMENTS: Final = 128
+STRIP_MODELS: Final = frozenset({MODEL_T1_STRIP, MODEL_T2_STRIP})
 MODEL_T2_BULB_E26: Final = "lumi.light.agl001"
 MODEL_T2_BULB_E27: Final = "lumi.light.agl003"
 MODEL_T2_BULB_GU10_230V: Final = "lumi.light.agl005"
@@ -228,6 +234,7 @@ VALID_MUSIC_SYNC_EFFECTS: Final = {
     MUSIC_SYNC_EFFECT_BLINK,
     MUSIC_SYNC_EFFECT_RAINBOW,
     MUSIC_SYNC_EFFECT_WAVE,
+    T2_STRIP_MUSIC_EFFECT,
 }
 
 # Music sync Z2M MQTT payload keys
@@ -652,6 +659,7 @@ MODEL_FRIENDLY_NAMES: Final = {
     MODEL_T1M_20_SEGMENT: "T1M ceiling light (20 segments)",
     MODEL_T1M_26_SEGMENT: "T1M ceiling light (26 segments)",
     MODEL_T1_STRIP: "T1 LED strip",
+    MODEL_T2_STRIP: "T2 LED strip",
     MODEL_T2_BULB_E26: "T2 RGB+CCT bulb (E26)",
     MODEL_T2_BULB_E27: "T2 RGB+CCT bulb (E27)",
     MODEL_T2_BULB_GU10_230V: "T2 RGB+CCT bulb (GU10 230V)",

@@ -5,11 +5,13 @@ import json
 import logging
 import re
 from typing import TYPE_CHECKING, Any, Callable
+from uuid import uuid4
 
 from homeassistant.components import mqtt
 from homeassistant.components.light import DOMAIN as LIGHT_DOMAIN
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr, entity_registry as er, issue_registry as ir
 from homeassistant.helpers.event import async_call_later
 
@@ -19,6 +21,7 @@ from .const import (
     MODEL_T1M_20_SEGMENT,
     MODEL_T1M_26_SEGMENT,
     MODEL_T1_STRIP,
+    MODEL_T2_STRIP,
     MODEL_T2_BULB_E26,
     MODEL_T2_BULB_E27,
     MODEL_T2_BULB_GU10_110V,
@@ -31,6 +34,9 @@ from .const import (
     PAYLOAD_AUDIO_EFFECT,
     PAYLOAD_AUDIO_SENSITIVITY,
     PAYLOAD_SEGMENT_COLORS,
+    T2_STRIP_CONTROL,
+    T2_STRIP_MAX_SEGMENTS,
+    T2_STRIP_RESULT,
     TOPIC_Z2M_BRIDGE_DEVICES,
 )
 from .transition_utils import (
@@ -85,6 +91,7 @@ class MQTTBackend:
         self.hass = hass
         self.entry = entry
         self._entity_controller = entity_controller
+        self._t2_strip_locks: dict[str, asyncio.Lock] = {}
         self._subscriptions: list[mqtt.SubscriptionState] = []
         self._bridge_check_cancel: Callable[[], None] | None = None
         self._mapping_retry_task: asyncio.Task | None = None
@@ -189,7 +196,12 @@ class MQTTBackend:
                     continue
 
                 # Only store supported Aqara light models
-                if model_id not in SUPPORTED_MODELS:
+                if model_id == MODEL_T2_STRIP:
+                    exposes = (device_data.get("definition") or {}).get("exposes") or []
+                    if not any(expose.get("property") == T2_STRIP_CONTROL for expose in exposes):
+                        seen_ieee.discard(ieee_address)
+                        continue
+                elif model_id not in SUPPORTED_MODELS:
                     _LOGGER.debug(
                         "Skipping unsupported device %s (model: %s)",
                         friendly_name,
@@ -404,6 +416,9 @@ class MQTTBackend:
                         device_info = self.entry.runtime_data.devices.pop(identifier_value, None)
                         if device_info:
                             self.entry.runtime_data.devices_by_name.pop(device_info.friendly_name, None)
+                            self._t2_strip_locks.pop(
+                                f"{self._get_base_topic()}/{device_info.friendly_name}", None
+                            )
                         self.entry.runtime_data.aqara_devices.pop(identifier_value, None)
                     break
 
@@ -620,7 +635,7 @@ class MQTTBackend:
             return False, "z2m_device_not_found"
 
         # Check if device model is supported
-        if device.model_id not in SUPPORTED_MODELS:
+        if device.model_id not in SUPPORTED_MODELS and device.model_id != MODEL_T2_STRIP:
             return False, f"unsupported_model_{device.model_id}"
 
         return True, ""
@@ -637,6 +652,65 @@ class MQTTBackend:
         return (
             z2m_base_topic if z2m_base_topic else self.entry.runtime_data.z2m_base_topic
         )
+
+    def _is_t2_strip(self, friendly_name: str) -> bool:
+        """Return whether a mapped MQTT device uses T2 strip controls."""
+        device = self.entry.runtime_data.devices_by_name.get(friendly_name)
+        return device is not None and device.model_id == MODEL_T2_STRIP
+
+    async def _async_t2_strip_command(
+        self, topic: str, operation: str, **data: Any
+    ) -> dict[str, Any]:
+        """Wait for the converter to report the device result for this request."""
+        request_id = uuid4().hex
+        result: asyncio.Future[dict[str, Any]] = asyncio.get_running_loop().create_future()
+
+        @callback
+        def receive(message: ReceiveMessage) -> None:
+            try:
+                payload = json.loads(message.payload)
+            except (ValueError, TypeError):
+                return
+            reply = payload.get(T2_STRIP_RESULT) if isinstance(payload, dict) else None
+            if isinstance(reply, dict) and reply.get("id") == request_id and not result.done():
+                result.set_result(reply)
+
+        lock = self._t2_strip_locks.setdefault(topic, asyncio.Lock())
+        async with lock:
+            unsubscribe = await mqtt.async_subscribe(self.hass, topic, receive)
+            try:
+                await mqtt.async_publish(
+                    self.hass, f"{topic}/set",
+                    json.dumps({T2_STRIP_CONTROL: {"id": request_id, "operation": operation, **data}}),
+                )
+                async with asyncio.timeout(20):
+                    reply = await result
+            except TimeoutError as ex:
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN,
+                    translation_key="t2_strip_timeout",
+                ) from ex
+            finally:
+                unsubscribe()
+
+        if reply.get("ok") is not True:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="t2_strip_command_failed",
+                translation_placeholders={"error": str(reply.get("error") or "Unknown error")},
+            )
+        return reply
+
+    async def async_get_t2_strip_segment_count(self, entity_id: str) -> int:
+        """Read the installed segment mask through the T2 strip converter."""
+        name = self.get_z2m_friendly_name(entity_id)
+        if name is None or not self._is_t2_strip(name):
+            return 0
+        result = await self._async_t2_strip_command(f"{self._get_base_topic()}/{name}", "count")
+        count = result.get("count")
+        if type(count) is not int or not 1 <= count <= T2_STRIP_MAX_SEGMENTS:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="t2_strip_segment_count")
+        return count
 
     async def async_publish_dynamic_effect(
         self,
@@ -659,6 +733,14 @@ class MQTTBackend:
         """
         base_topic = self._get_base_topic(z2m_base_topic)
         topic = f"{base_topic}/{z2m_friendly_name}/set"
+
+        if self._is_t2_strip(z2m_friendly_name):
+            await self._async_t2_strip_command(
+                f"{base_topic}/{z2m_friendly_name}", "effect",
+                effect=effect.effect.value, speed=effect.effect_speed,
+                colors=[color.to_dict() for color in effect.effect_colors],
+            )
+            return
 
         # Look up device model for payload ordering
         device = self.entry.runtime_data.devices_by_name.get(z2m_friendly_name)
@@ -714,6 +796,13 @@ class MQTTBackend:
         base_topic = self._get_base_topic(z2m_base_topic)
         topic = f"{base_topic}/{z2m_friendly_name}/set"
 
+        if self._is_t2_strip(z2m_friendly_name):
+            await self._async_t2_strip_command(
+                f"{base_topic}/{z2m_friendly_name}", "segments",
+                segments=[color.to_dict() for color in segment_colors],
+            )
+            return
+
         # Build segment_colors payload
         payload = {
             PAYLOAD_SEGMENT_COLORS: [sc.to_dict() for sc in segment_colors],
@@ -742,6 +831,10 @@ class MQTTBackend:
         """
         base_topic = self._get_base_topic(z2m_base_topic)
         topic = f"{base_topic}/{z2m_friendly_name}/set"
+
+        if self._is_t2_strip(z2m_friendly_name):
+            await self._async_t2_strip_command(f"{base_topic}/{z2m_friendly_name}", "stop")
+            return
 
         # Send a neutral warm white RGB color to override the effect
         # This stops the dynamic effect and puts the light in solid color mode
@@ -1005,6 +1098,12 @@ class MQTTBackend:
         """
         base_topic = self._get_base_topic(z2m_base_topic)
         topic = f"{base_topic}/{z2m_friendly_name}/set"
+
+        if self._is_t2_strip(z2m_friendly_name):
+            await self._async_t2_strip_command(
+                f"{base_topic}/{z2m_friendly_name}", "music", enabled=enabled,
+            )
+            return
 
         payload: dict[str, str] = {
             PAYLOAD_AUDIO: "ON" if enabled else "OFF",

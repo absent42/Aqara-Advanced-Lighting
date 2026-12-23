@@ -433,7 +433,8 @@ class SegmentSequenceManager(BaseSequenceManager[SegmentSequence]):
             Number of segments, or 0 if unknown
         """
         from .light_capabilities import get_segment_count
-        from .const import MODEL_T1_STRIP
+        from .const import MODEL_T1_STRIP, MODEL_T2_STRIP
+        from .mqtt_backend import MQTTBackend
         from homeassistant.helpers import entity_registry as er
 
         try:
@@ -443,6 +444,9 @@ class SegmentSequenceManager(BaseSequenceManager[SegmentSequence]):
                     "Entity %s not mapped to any backend device", entity_id
                 )
                 return 0
+
+            if aqara_device.model_id == MODEL_T2_STRIP and isinstance(self.backend, MQTTBackend):
+                return await self.backend.async_get_t2_strip_segment_count(entity_id)
 
             base_count = get_segment_count(aqara_device.model_id)
 

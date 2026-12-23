@@ -2649,7 +2649,7 @@ resume_dynamic_scene:
 
 set_music_sync:
   name: Set music sync
-  description: Control audio-reactive lighting mode on T1 LED Strip. Enables the strip's built-in microphone to react to sound with visual effects.
+  description: Use the built-in microphone on a supported Aqara LED strip. T2 strips on Zigbee2MQTT use the Running pattern and default sensitivity.
   target:
     entity:
       domain: light
@@ -2688,6 +2688,8 @@ set_music_sync:
               value: "rainbow"
             - label: "Wave"
               value: "wave"
+            - label: "Running (T2 strip)"
+              value: "running"
 
 resume_entity_control:
   name: Resume entity control

@@ -230,8 +230,26 @@
     "start_segment_sequence_failed": {
       "message": "Failed to start segment sequence for {entity_id}: {error}. Please check that the device is available and try again."
     },
-    "music_sync_t1_strip_only": {
-      "message": "Music sync is only supported on T1 LED Strip devices. Device {device} (model: {model}) does not support this feature."
+    "music_sync_strip_only": {
+      "message": "Music sync is unavailable for {device} (model: {model})."
+    },
+    "t2_strip_music_options": {
+      "message": "Use the running pattern with the default sensitivity on the T2 strip."
+    },
+    "t2_strip_music_effect_only": {
+      "message": "The running music pattern requires a T2 LED strip."
+    },
+    "t2_strip_effect_colors": {
+      "message": "Use non-black palette colors for the T2 strip breathing effect."
+    },
+    "t2_strip_timeout": {
+      "message": "Zigbee2MQTT did not confirm the T2 strip command."
+    },
+    "t2_strip_command_failed": {
+      "message": "The T2 strip command failed: {error}"
+    },
+    "t2_strip_segment_count": {
+      "message": "Zigbee2MQTT did not report a valid installed segment count for the T2 strip."
     },
     "solar_steps_required": {
       "message": "Solar mode requires at least 2 solar steps to be defined."
@@ -855,11 +873,11 @@
     },
     "set_music_sync": {
       "name": "Set music sync",
-      "description": "Enable or disable audio-reactive music sync mode on T1 LED Strip devices. The strip reacts to ambient sound with the selected effect and sensitivity.",
+      "description": "Use the built-in microphone on a supported Aqara LED strip. T2 strips on Zigbee2MQTT use the Running pattern and default sensitivity.",
       "fields": {
         "entity_id": {
           "name": "Light entity",
-          "description": "The T1 LED Strip entity to control."
+          "description": "The LED strip entity to control."
         },
         "enabled": {
           "name": "Enabled",

@@ -1029,3 +1029,114 @@ async def test_absent_software_build_id_stays_none(
     )
     assert device is not None
     assert device.sw_version is None, "absent firmware must stay absent"
+
+
+@pytest.mark.parametrize(
+    ("exposes", "supported"),
+    [([], False), ([{"property": "t2_strip_control"}], True)],
+)
+async def test_t2_strip_requires_converter(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_state_manager,
+    mock_cct_sequence_manager,
+    mock_segment_sequence_manager,
+    mock_mqtt_wait,
+    exposes,
+    supported,
+) -> None:
+    """Only discover advanced support when the converter advertises the control."""
+    entry, subscriptions = await _setup_entry_with_real_backend(
+        hass, mock_config_entry, mock_state_manager, mock_cct_sequence_manager,
+        mock_segment_sequence_manager, mock_mqtt_wait,
+    )
+    devices = json.loads(_make_bridge_devices_payload(IEEE_A))
+    devices[0].update(model_id="lumi.models.4447_6212", definition={"exposes": exposes})
+    _fire_bridge_devices(subscriptions, json.dumps(devices))
+    await hass.async_block_till_done()
+    assert (IEEE_A in entry.runtime_data.aqara_devices) is supported
+
+    devices[0]["definition"] = {"exposes": []}
+    _fire_bridge_devices(subscriptions, json.dumps(devices))
+    await hass.async_block_till_done()
+    assert IEEE_A not in entry.runtime_data.aqara_devices
+
+
+async def test_t2_strip_actions_wait_for_converter_reply(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_state_manager,
+    mock_cct_sequence_manager,
+    mock_segment_sequence_manager,
+    mock_mqtt_wait,
+) -> None:
+    """Route the real actions to the T2 and ignore replies to earlier requests."""
+    from homeassistant.exceptions import HomeAssistantError
+
+    mock_state_manager.is_effect_active.return_value = False
+    mock_state_manager.get_device_state.return_value = None
+    mock_state_manager.has_stored_state.return_value = False
+    mock_state_manager.async_restore_entity_state = AsyncMock()
+    mock_cct_sequence_manager.is_sequence_running.return_value = False
+    mock_segment_sequence_manager.is_sequence_running.return_value = False
+
+    entry, subscriptions = await _setup_entry_with_real_backend(
+        hass, mock_config_entry, mock_state_manager, mock_cct_sequence_manager,
+        mock_segment_sequence_manager, mock_mqtt_wait,
+    )
+    light = er.async_get(hass).async_get_or_create("light", "mqtt", f"{IEEE_A}_light")
+    hass.states.async_set(light.entity_id, "on")
+    devices = json.loads(_make_bridge_devices_payload(IEEE_A))
+    devices[0].update(model_id="lumi.models.4447_6212", definition={"exposes": [{"property": "t2_strip_control"}]})
+    _fire_bridge_devices(subscriptions, json.dumps(devices))
+    await hass.async_block_till_done()
+    assert entry.runtime_data.entity_to_z2m_map[light.entity_id] == "device_0"
+
+    requests = []
+    unsubscribe = MagicMock()
+    reject_operation = None
+
+    async def subscribe(_hass, topic, handler):
+        assert topic == "zigbee2mqtt/device_0"
+        subscriptions.append((topic, handler))
+        return unsubscribe
+
+    async def publish(_hass, topic, payload):
+        assert topic == "zigbee2mqtt/device_0/set"
+        request = json.loads(payload)["t2_strip_control"]
+        requests.append(request)
+        handler = subscriptions[-1][1]
+        handler(MagicMock(payload='{"t2_strip_result":{"id":"old","ok":false}}'))
+        reply = {"id": request["id"], "ok": request["operation"] != reject_operation, "count": 18}
+        if not reply["ok"]:
+            reply["error"] = "device rejected the preview"
+        handler(MagicMock(payload=json.dumps({"t2_strip_result": reply})))
+
+    async def call(action, **data):
+        await hass.services.async_call(
+            DOMAIN, action, {"entity_id": light.entity_id, **data}, blocking=True,
+        )
+
+    with (
+        patch("homeassistant.components.mqtt.async_subscribe", side_effect=subscribe),
+        patch("homeassistant.components.mqtt.async_publish", side_effect=publish),
+    ):
+        await call("set_dynamic_effect", effect="breathing", speed=30, color_1=[255, 0, 0])
+        await call("set_segment_pattern", segment_colors=[
+            {"segment": "1-9", "color": {"r": 255, "g": 0, "b": 0}},
+            {"segment": "10-18", "color": {"r": 0, "g": 0, "b": 255}},
+        ])
+        await call("stop_effect", restore_state=False)
+        await call("set_music_sync", enabled=True, audio_effect="running")
+        await call("set_music_sync", enabled=False)
+        reject_operation = "effect"
+        with pytest.raises(HomeAssistantError, match="device rejected the preview"):
+            await call("set_dynamic_effect", effect="breathing", speed=30, color_1=[255, 0, 0])
+
+    assert [request["operation"] for request in requests] == [
+        "effect", "count", "segments", "stop", "music", "music", "effect",
+    ]
+    assert [item["segment"] for item in requests[2]["segments"]] == list(range(1, 19))
+    assert requests[4]["enabled"] is True
+    assert requests[5]["enabled"] is False
+    assert unsubscribe.call_count == len(requests)

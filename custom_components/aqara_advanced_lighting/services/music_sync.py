@@ -16,7 +16,9 @@ from ..const import (
     EVENT_ATTR_SENSITIVITY,
     EVENT_MUSIC_SYNC_DISABLED,
     EVENT_MUSIC_SYNC_ENABLED,
-    MODEL_T1_STRIP,
+    MODEL_T2_STRIP,
+    STRIP_MODELS,
+    T2_STRIP_MUSIC_EFFECT,
     MUSIC_SYNC_EFFECT_RANDOM,
     MUSIC_SYNC_SENSITIVITY_LOW,
 )
@@ -34,7 +36,7 @@ _LOGGER = logging.getLogger(__name__)
 async def handle_set_music_sync(hass: HomeAssistant, call: ServiceCall) -> None:
     """Handle set_music_sync service call.
 
-    Controls audio-reactive mode on T1 Strip devices. When enabling,
+    Controls audio-reactive mode on supported LED strips. When enabling,
     saves current state for later restoration. When disabling, restores
     the previously saved state.
     """
@@ -43,7 +45,7 @@ async def handle_set_music_sync(hass: HomeAssistant, call: ServiceCall) -> None:
     effect: str = call.data.get(ATTR_AUDIO_EFFECT, MUSIC_SYNC_EFFECT_RANDOM)
 
     # Resolve the target to individual lights
-    resolved_entity_ids = _resolve_target_entity_ids(hass, call.data, _aqara_entity_filter(hass, lambda model_id: model_id == MODEL_T1_STRIP))
+    resolved_entity_ids = _resolve_target_entity_ids(hass, call.data, _aqara_entity_filter(hass, STRIP_MODELS.__contains__))
 
     # Validate all entities are supported Aqara devices
     _validate_supported_entities(hass, resolved_entity_ids)
@@ -54,7 +56,7 @@ async def handle_set_music_sync(hass: HomeAssistant, call: ServiceCall) -> None:
             _get_instance_components_for_entity(hass, entity_id)
         )
 
-        # Validate this is a T1 Strip device
+        # Validate this is a supported strip
         aqara_device = entity_backend.get_device_for_entity(entity_id)
         if not aqara_device:
             _LOGGER.warning(
@@ -63,14 +65,26 @@ async def handle_set_music_sync(hass: HomeAssistant, call: ServiceCall) -> None:
             )
             continue
 
-        if aqara_device.model_id != MODEL_T1_STRIP:
+        if aqara_device.model_id not in STRIP_MODELS:
             raise ServiceValidationError(
                 translation_domain=DOMAIN,
-                translation_key="music_sync_t1_strip_only",
+                translation_key="music_sync_strip_only",
                 translation_placeholders={
                     "device": aqara_device.name,
                     "model": aqara_device.model_id,
                 },
+            )
+
+        device_effect = effect
+        if enabled and aqara_device.model_id == MODEL_T2_STRIP:
+            if effect not in (MUSIC_SYNC_EFFECT_RANDOM, T2_STRIP_MUSIC_EFFECT) or sensitivity != MUSIC_SYNC_SENSITIVITY_LOW:
+                raise ServiceValidationError(
+                    translation_domain=DOMAIN, translation_key="t2_strip_music_options",
+                )
+            device_effect = T2_STRIP_MUSIC_EFFECT
+        elif enabled and effect == T2_STRIP_MUSIC_EFFECT:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="t2_strip_music_effect_only",
             )
 
         instance_data = hass.data[DOMAIN]["entries"].get(entry_id, {})
@@ -100,14 +114,14 @@ async def handle_set_music_sync(hass: HomeAssistant, call: ServiceCall) -> None:
 
             # Send music sync command to device
             await entity_backend.async_send_music_sync(
-                entity_id, True, sensitivity, effect
+                entity_id, True, sensitivity, device_effect
             )
 
             # Track active music sync
             active_music_sync = instance_data.setdefault(DATA_ACTIVE_MUSIC_SYNC, {})
             active_music_sync[entity_id] = {
                 "sensitivity": sensitivity,
-                "effect": effect,
+                "effect": device_effect,
             }
 
             hass.bus.async_fire(
@@ -115,14 +129,14 @@ async def handle_set_music_sync(hass: HomeAssistant, call: ServiceCall) -> None:
                 {
                     EVENT_ATTR_ENTITY_ID: entity_id,
                     EVENT_ATTR_SENSITIVITY: sensitivity,
-                    EVENT_ATTR_AUDIO_EFFECT: effect,
+                    EVENT_ATTR_AUDIO_EFFECT: device_effect,
                 },
             )
 
             _LOGGER.info(
                 "Enabled music sync on %s: effect=%s, sensitivity=%s",
                 entity_id,
-                effect,
+                device_effect,
                 sensitivity,
             )
         else:

@@ -78,6 +78,7 @@ class AqaraLightModel(StrEnum):
     T1M_20_SEGMENT = "ACN031"
     T1M_26_SEGMENT = "ACN032"
     T1_STRIP = "STRIP1"
+    T2_STRIP = "LS-L05E"
     T2_BULB = "ACN003"
 
 class EffectType(StrEnum):

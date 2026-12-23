@@ -28,7 +28,7 @@ from ..const import (
     EVENT_ATTR_ENTITY_ID,
     EVENT_ATTR_PRESET,
     EVENT_EFFECT_ACTIVATED,
-    MODEL_T1_STRIP,
+    STRIP_MODELS,
     PRESET_TYPE_SEGMENT_PATTERN,
     brightness_percent_to_device,
 )
@@ -138,7 +138,7 @@ async def handle_set_segment_pattern(hass: HomeAssistant, call: ServiceCall) -> 
             )
 
         # Get segment count for this device
-        max_segments = _get_actual_segment_count(
+        max_segments = await _get_actual_segment_count(
             hass, entity_id, aqara_device.model_id
         )
 
@@ -168,9 +168,8 @@ async def handle_set_segment_pattern(hass: HomeAssistant, call: ServiceCall) -> 
         # Ensure light is on if requested (after capture)
         await _ensure_light_on(hass, entity_id, turn_on)
 
-        # For T1 Strip, set brightness BEFORE sending segment pattern
-        # Z2M converter reads brightness from device state, not from segment objects
-        if brightness is not None and aqara_device.model_id == MODEL_T1_STRIP:
+        # Set strip brightness before previewing the pattern.
+        if brightness is not None and aqara_device.model_id in STRIP_MODELS:
             try:
                 await hass.services.async_call(
                     "light",
@@ -280,8 +279,8 @@ async def handle_set_segment_pattern(hass: HomeAssistant, call: ServiceCall) -> 
                 translation_placeholders={"device": aqara_device.name},
             ) from ex
 
-        # Set brightness using HA service for T1M only (T1 Strip brightness was already set above)
-        if brightness is not None and aqara_device.model_id != MODEL_T1_STRIP:
+        # Apply brightness after the pattern for ceiling lights.
+        if brightness is not None and aqara_device.model_id not in STRIP_MODELS:
             try:
                 await hass.services.async_call(
                     "light",
@@ -369,7 +368,7 @@ async def handle_create_gradient(hass: HomeAssistant, call: ServiceCall) -> None
 
         # For T1 Strip, set brightness BEFORE sending gradient
         # Z2M converter reads brightness from device state, not from segment objects
-        if brightness is not None and aqara_device.model_id == MODEL_T1_STRIP:
+        if brightness is not None and aqara_device.model_id in STRIP_MODELS:
             try:
                 await hass.services.async_call(
                     "light",
@@ -394,7 +393,7 @@ async def handle_create_gradient(hass: HomeAssistant, call: ServiceCall) -> None
         device_zones = _get_zones_for_device(hass, aqara_device.identifier)
         if segments_str:
             # Parse segment range
-            max_segments = _get_actual_segment_count(
+            max_segments = await _get_actual_segment_count(
                 hass, entity_id, aqara_device.model_id
             )
             segment_list = parse_segment_range(
@@ -403,7 +402,7 @@ async def handle_create_gradient(hass: HomeAssistant, call: ServiceCall) -> None
             segment_count = len(segment_list)
         else:
             # Use all segments
-            segment_count = _get_actual_segment_count(
+            segment_count = await _get_actual_segment_count(
                 hass, entity_id, aqara_device.model_id
             )
             segment_list = list(range(1, segment_count + 1))
@@ -422,7 +421,7 @@ async def handle_create_gradient(hass: HomeAssistant, call: ServiceCall) -> None
 
         # If turn_off_unspecified is enabled, add black to all unspecified segments
         if turn_off_unspecified and segments_str:
-            max_segments_total = _get_actual_segment_count(
+            max_segments_total = await _get_actual_segment_count(
                 hass, entity_id, aqara_device.model_id
             )
             specified_segments = {sc["segment"] for sc in gradient_data}
@@ -468,8 +467,8 @@ async def handle_create_gradient(hass: HomeAssistant, call: ServiceCall) -> None
                 translation_placeholders={"device": aqara_device.name},
             ) from ex
 
-        # Set brightness using HA service for T1M only (T1 Strip brightness was already set above)
-        if brightness is not None and aqara_device.model_id != MODEL_T1_STRIP:
+        # Apply brightness after the pattern for ceiling lights.
+        if brightness is not None and aqara_device.model_id not in STRIP_MODELS:
             try:
                 await hass.services.async_call(
                     "light",
@@ -557,7 +556,7 @@ async def handle_create_blocks(hass: HomeAssistant, call: ServiceCall) -> None:
 
         # For T1 Strip, set brightness BEFORE sending blocks
         # Z2M converter reads brightness from device state, not from segment objects
-        if brightness is not None and aqara_device.model_id == MODEL_T1_STRIP:
+        if brightness is not None and aqara_device.model_id in STRIP_MODELS:
             try:
                 await hass.services.async_call(
                     "light",
@@ -582,7 +581,7 @@ async def handle_create_blocks(hass: HomeAssistant, call: ServiceCall) -> None:
         device_zones = _get_zones_for_device(hass, aqara_device.identifier)
         if segments_str:
             # Parse segment range
-            max_segments = _get_actual_segment_count(
+            max_segments = await _get_actual_segment_count(
                 hass, entity_id, aqara_device.model_id
             )
             segment_list = parse_segment_range(
@@ -591,7 +590,7 @@ async def handle_create_blocks(hass: HomeAssistant, call: ServiceCall) -> None:
             segment_count = len(segment_list)
         else:
             # Use all segments
-            segment_count = _get_actual_segment_count(
+            segment_count = await _get_actual_segment_count(
                 hass, entity_id, aqara_device.model_id
             )
             segment_list = list(range(1, segment_count + 1))
@@ -610,7 +609,7 @@ async def handle_create_blocks(hass: HomeAssistant, call: ServiceCall) -> None:
 
         # If turn_off_unspecified is enabled, add black to all unspecified segments
         if turn_off_unspecified and segments_str:
-            max_segments_total = _get_actual_segment_count(
+            max_segments_total = await _get_actual_segment_count(
                 hass, entity_id, aqara_device.model_id
             )
             specified_segments = {sc["segment"] for sc in blocks_data}
@@ -656,8 +655,8 @@ async def handle_create_blocks(hass: HomeAssistant, call: ServiceCall) -> None:
                 translation_placeholders={"device": aqara_device.name},
             ) from ex
 
-        # Set brightness using HA service for T1M only (T1 Strip brightness was already set above)
-        if brightness is not None and aqara_device.model_id != MODEL_T1_STRIP:
+        # Apply brightness after the pattern for ceiling lights.
+        if brightness is not None and aqara_device.model_id not in STRIP_MODELS:
             try:
                 await hass.services.async_call(
                     "light",
