@@ -12,6 +12,19 @@ if (!device) throw new Error('The stock Aqara LED Strip T2 definition is missing
 const control = 't2_strip_control';
 const result = 't2_strip_result';
 const clusterName = 'aqaraStripT2';
+const standaloneEffects = new Map([
+    ['breathing', 1],
+    ['twinkle', 2],
+    ['rainbow_fade', 3],
+    ['color_fade', 5],
+    ['wave', 7],
+    ['running_wave', 8],
+    ['hard_switch', 9],
+    ['marquee', 10],
+    ['marquee_fast', 12],
+    ['color_wipe', 16],
+    ['fill', 19],
+]);
 const musicEffects = new Map([
     ['t2_default', 1], ['t2_flash', 2], ['running', 3], ['t2_alternating', 4], ['t2_white_flash', 5],
 ]);
@@ -86,13 +99,14 @@ function segmentScene(segments, count) {
 }
 
 function effectScene(effect, speed, colors) {
-    if (effect !== 'breathing') throw new Error('Only the breathing effect is supported');
+    const effectId = standaloneEffects.get(effect);
+    if (effectId === undefined) throw new Error('Unknown T2 standalone effect');
     if (!Number.isInteger(speed) || speed < 1 || speed > 100) throw new Error('Speed must be between 1 and 100');
     if (!Array.isArray(colors) || !colors.length || colors.length > 8) throw new Error('Expected 1–8 colors');
     const entries = colors.map(colorEntry);
     if (entries.some((entry) => !entry.length)) throw new Error('Effect colors must be non-black');
     return Buffer.from([
-        1, 0, 0xa5, 0, 1, 7, 1, 8, ...cborUint(speed), 0x13, entries.length, 0x14, 0x80 + entries.length,
+        1, 0, 0xa5, 0, 1, 7, effectId, 8, ...cborUint(speed), 0x13, entries.length, 0x14, 0x80 + entries.length,
         ...entries.flatMap((entry) => [0xa1, ...entry]),
     ]);
 }

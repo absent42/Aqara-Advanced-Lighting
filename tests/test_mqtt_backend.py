@@ -1136,7 +1136,7 @@ async def test_t2_strip_actions_wait_for_converter_reply(
         )
         assert entity["device_type"] == "t2_strip"
         assert entity["segment_count"] == 18
-        await call("set_dynamic_effect", effect="breathing", speed=30, color_1=[255, 0, 0])
+        await call("set_dynamic_effect", effect="color_wipe", speed=30, color_1=[255, 0, 0])
         await call("set_segment_pattern", segment_colors=[
             {"segment": "1-9", "color": {"r": 255, "g": 0, "b": 0}},
             {"segment": "10-18", "color": {"r": 0, "g": 0, "b": 255}},
@@ -1153,6 +1153,7 @@ async def test_t2_strip_actions_wait_for_converter_reply(
     assert [request["operation"] for request in requests] == [
         "count", "effect", "count", "segments", "stop", "music", "music", "effect",
     ]
+    assert requests[1]["effect"] == "color_wipe"
     assert [item["segment"] for item in requests[3]["segments"]] == list(range(1, 19))
     assert requests[5]["enabled"] is True
     assert requests[5]["effect"] == "t2_alternating"

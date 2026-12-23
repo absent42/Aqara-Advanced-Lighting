@@ -1,6 +1,7 @@
 """Test T2 strip sequence frames and restoration."""
 
 import asyncio
+from itertools import groupby
 from unittest.mock import AsyncMock, Mock
 
 import pytest
@@ -9,6 +10,7 @@ from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.aqara_advanced_lighting.const import MODEL_T2_STRIP
 from custom_components.aqara_advanced_lighting.models import RGBColor, SegmentColor, SegmentSequence, SegmentSequenceStep
+from custom_components.aqara_advanced_lighting.presets import SEGMENT_SEQUENCE_PRESETS
 from custom_components.aqara_advanced_lighting.segment_sequence_manager import SegmentSequenceManager
 
 ENTITY = "light.strip"
@@ -78,3 +80,40 @@ async def test_t2_sequence_rejection_restores_previous_state():
 
     backend.async_stop_effect.assert_awaited_once_with(ENTITY)
     state.async_restore_entity_state.assert_awaited_once()
+
+
+@pytest.mark.parametrize("segment_count", [1, 18, 128])
+async def test_t2_builtin_sequence_frames_fit_one_preview(segment_count):
+    """Check intermediate frames and the transition between consecutive loops."""
+    for name, preset in SEGMENT_SEQUENCE_PRESETS.items():
+        if MODEL_T2_STRIP not in preset.get("device_types", []):
+            continue
+        manager, backend, _ = setup_manager()
+        manager._get_device_segment_count.return_value = segment_count
+        steps = [
+            SegmentSequenceStep(
+                segments=step["segments"],
+                colors=[RGBColor(*color) for color in step["colors"]],
+                mode=step["mode"],
+                duration=0,
+                hold=0,
+                activation_pattern=step["activation_pattern"],
+            )
+            for step in preset["steps"]
+        ]
+        sequence = SegmentSequence(
+            steps=steps, loop_mode="continuous", end_behavior="maintain",
+        )
+        assert await manager._prepare_execution(ENTITY, sequence)
+        for index, step in enumerate(steps + steps[int(preset.get("skip_first_in_loop", False)):]):
+            assert await manager._apply_step(ENTITY, sequence, step, index, asyncio.Event())
+
+        for call in backend.async_send_segment_pattern.await_args_list:
+            frame = call.args[1]
+            assert len(frame) == segment_count
+            # Eleven header bytes, then each CBOR run and its encoded length.
+            size = 11 + sum(
+                (3 if color == BLACK else 9) + (sum(1 for _ in run) >= 24)
+                for color, run in groupby(frame, key=lambda zone: zone.color)
+            )
+            assert size <= 70, (name, segment_count, size)

@@ -240,7 +240,7 @@
       "message": "This music pattern requires a T2 LED strip."
     },
     "t2_strip_effect_colors": {
-      "message": "Use non-black palette colors for the T2 strip breathing effect."
+      "message": "Use non-black palette colors for T2 strip effects."
     },
     "t2_strip_timeout": {
       "message": "Zigbee2MQTT did not confirm the T2 strip command."

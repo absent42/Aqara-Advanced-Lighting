@@ -52,6 +52,27 @@ set_dynamic_effect:
             # T2 Bulb effects
             - label: "Candlelight"
               value: "candlelight"
+            # T2 Strip effects
+            - label: "Twinkle"
+              value: "twinkle"
+            - label: "Rainbow Fade"
+              value: "rainbow_fade"
+            - label: "Color Fade"
+              value: "color_fade"
+            - label: "Wave"
+              value: "wave"
+            - label: "Running Wave"
+              value: "running_wave"
+            - label: "Hard Switch"
+              value: "hard_switch"
+            - label: "Marquee"
+              value: "marquee"
+            - label: "Fast Marquee"
+              value: "marquee_fast"
+            - label: "Color Wipe"
+              value: "color_wipe"
+            - label: "Fill"
+              value: "fill"
           mode: dropdown
     speed:
       name: Speed

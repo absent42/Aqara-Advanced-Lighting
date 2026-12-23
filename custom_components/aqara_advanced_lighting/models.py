@@ -103,6 +103,18 @@ class EffectType(StrEnum):
     # T2 Bulb specific effects
     CANDLELIGHT = "candlelight"
 
+    # T2 Strip specific effects
+    TWINKLE = "twinkle"
+    RAINBOW_FADE = "rainbow_fade"
+    COLOR_FADE = "color_fade"
+    WAVE = "wave"
+    RUNNING_WAVE = "running_wave"
+    HARD_SWITCH = "hard_switch"
+    MARQUEE = "marquee"
+    MARQUEE_FAST = "marquee_fast"
+    COLOR_WIPE = "color_wipe"
+    FILL = "fill"
+
 @dataclass(frozen=True, slots=True)
 class RGBColor:
     """RGB color representation."""

@@ -18,10 +18,25 @@ interface DraggableColor extends XYColor, ReorderableStepItem {}
 // Effect types available for each device
 const EFFECT_TYPES: Record<string, string[]> = {
   t2_bulb: ['breathing', 'candlelight', 'fading', 'flash'],
-  t2_strip: ['breathing'],
+  t2_strip: [
+    'breathing', 'twinkle', 'rainbow_fade', 'color_fade', 'wave', 'running_wave',
+    'hard_switch', 'marquee', 'marquee_fast', 'color_wipe', 'fill',
+  ],
   t1: ['flow1', 'flow2', 'fading', 'hopping', 'breathing', 'rolling'],
   t1m: ['flow1', 'flow2', 'fading', 'hopping', 'breathing', 'rolling'],
   t1_strip: ['breathing', 'rainbow1', 'chasing', 'flash', 'hopping', 'rainbow2', 'flicker', 'dash'],
+};
+
+const T2_STRIP_EFFECT_ICONS: Record<string, string> = {
+  twinkle: 'flicker',
+  rainbow_fade: 'rainbow',
+  color_fade: 'fading',
+  running_wave: 'flow1',
+  hard_switch: 'hopping',
+  marquee: 'chasing',
+  marquee_fast: 'dash',
+  color_wipe: 'flow2',
+  fill: 'rolling',
 };
 
 @customElement('effect-editor')
@@ -477,7 +492,8 @@ export class EffectEditor extends ReorderableStepsMixin(LitElement) {
 
 
   private _getEffectIconUrl(effect: string): string {
-    return `/api/aqara_advanced_lighting/icons/${effect}.svg`;
+    const icon = this._deviceType === 't2_strip' ? T2_STRIP_EFFECT_ICONS[effect] ?? effect : effect;
+    return `/api/aqara_advanced_lighting/icons/${icon}.svg`;
   }
 
   private _selectEffect(effect: string): void {
@@ -690,12 +706,13 @@ export class EffectEditor extends ReorderableStepsMixin(LitElement) {
         <div class="form-section">
           <span class="form-label">${this._localize('editors.effect_label')}</span>
           <div class="effect-grid">
-            ${availableEffects.map(
-              (effect) => html`
+            ${availableEffects.map((effect) => {
+              const label = effect.replace(/_/g, ' ');
+              return html`
                 <div
                   class="effect-icon-btn ${this._effect === effect ? 'selected' : ''}"
                   @click=${() => this._selectEffect(effect)}
-                  title=${effect}
+                  title=${label}
                 >
                   <div
                     class="effect-icon"
@@ -704,10 +721,10 @@ export class EffectEditor extends ReorderableStepsMixin(LitElement) {
                       mask-image: url('${this._getEffectIconUrl(effect)}');
                     "
                   ></div>
-                  <span>${effect}</span>
+                  <span>${label}</span>
                 </div>
-              `
-            )}
+              `;
+            })}
           </div>
         </div>
 
