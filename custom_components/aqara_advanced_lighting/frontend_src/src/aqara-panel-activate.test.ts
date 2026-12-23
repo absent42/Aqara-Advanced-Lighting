@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest';
 import { AqaraPanel } from './aqara-panel';
 import type { HomeAssistant } from './types';
 
-it('offers T2 Activate controls through a group without any saved presets', async () => {
+it('routes each strip’s Music Sync controls through a mixed group', async () => {
   const panel = new AqaraPanel();
   const callService = vi.fn().mockResolvedValue(undefined);
   panel.hass = {
@@ -18,8 +18,8 @@ it('offers T2 Activate controls through a group without any saved presets', asyn
   const view = panel as unknown as {
     _prefs: { state: { selectedEntities: string[] } };
     _supportedEntities: Map<string, { device_type: string }>;
-    _getSelectedT2Strips(): string[];
-    _renderT2StripControls(entities: string[]): TemplateResult;
+    _getStripEntities(type: 't1_strip' | 't2_strip'): string[];
+    _renderMusicSyncSection(type: 't1_strip' | 't2_strip'): TemplateResult;
   };
   view._prefs.state.selectedEntities = ['light.group'];
   view._supportedEntities = new Map([
@@ -27,23 +27,21 @@ it('offers T2 Activate controls through a group without any saved presets', asyn
     ['light.t1', { device_type: 't1_strip' }],
   ]);
 
-  const entities = view._getSelectedT2Strips();
-  expect(entities).toEqual(['light.t2']);
+  expect(view._getStripEntities('t2_strip')).toEqual(['light.t2']);
+  expect(view._getStripEntities('t1_strip')).toEqual(['light.t1']);
   const container = document.createElement('div');
-  render(view._renderT2StripControls(entities), container);
+  render(view._renderMusicSyncSection('t2_strip'), container);
 
-  function button(label: string) {
-    return [...container.querySelectorAll<HTMLElement>('ha-button')].find(
-      element => element.textContent?.trim() === label
-    )!;
-  }
-
-  expect(button('Breathing')).toBeDefined();
-  expect(button('Red and blue zones')).toBeDefined();
-  button('Start Running').click();
+  const pattern = container.querySelector<HTMLElement>('[aria-label="Alternating"]');
+  expect(pattern).not.toBeNull();
+  pattern!.click();
+  render(view._renderMusicSyncSection('t2_strip'), container);
+  const toggle = container.querySelector('ha-switch') as HTMLElement & { checked: boolean };
+  toggle.checked = true;
+  toggle.dispatchEvent(new Event('change'));
   await vi.waitFor(() => expect(callService).toHaveBeenCalledWith(
     'aqara_advanced_lighting', 'set_music_sync', {
-      entity_id: ['light.t2'], enabled: true, audio_effect: 'running',
+      entity_id: ['light.t2'], enabled: true, audio_effect: 't2_alternating',
     }
   ));
 });

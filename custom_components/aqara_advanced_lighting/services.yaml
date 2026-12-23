@@ -2649,7 +2649,7 @@ resume_dynamic_scene:
 
 set_music_sync:
   name: Set music sync
-  description: Use the built-in microphone on a supported Aqara LED strip. T2 strips on Zigbee2MQTT use the Running pattern and default sensitivity.
+  description: Use the built-in microphone on a supported Aqara LED strip. T2 strips on Zigbee2MQTT support their own music patterns at the default sensitivity.
   target:
     entity:
       domain: light
@@ -2688,8 +2688,16 @@ set_music_sync:
               value: "rainbow"
             - label: "Wave"
               value: "wave"
+            - label: "Default (T2 strip)"
+              value: "t2_default"
+            - label: "Flash (T2 strip)"
+              value: "t2_flash"
             - label: "Running (T2 strip)"
               value: "running"
+            - label: "Alternating (T2 strip)"
+              value: "t2_alternating"
+            - label: "White flash (T2 strip)"
+              value: "t2_white_flash"
 
 resume_entity_control:
   name: Resume entity control

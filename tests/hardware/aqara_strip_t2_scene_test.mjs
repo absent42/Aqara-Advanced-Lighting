@@ -12,6 +12,9 @@ if (!device) throw new Error('The stock Aqara LED Strip T2 definition is missing
 const control = 't2_strip_control';
 const result = 't2_strip_result';
 const clusterName = 'aqaraStripT2';
+const musicEffects = new Map([
+    ['t2_default', 1], ['t2_flash', 2], ['running', 3], ['t2_alternating', 4], ['t2_white_flash', 5],
+]);
 const options = {manufacturerCode: 0x115f};
 const commandOptions = {...options, disableDefaultResponse: true, timeout: 3500, disableRecovery: true};
 const cluster = {
@@ -102,13 +105,15 @@ async function segmentCount(entity) {
     return count;
 }
 
-async function writeMusic(entity, enabled) {
+async function writeMusic(entity, enabled, effect = 'running') {
+    const effectId = musicEffects.get(effect);
     if (enabled) {
-        await entity.write(clusterName, {musicEffect: 3}, options);
+        if (effectId === undefined) throw new Error('Unknown T2 music effect');
+        await entity.write(clusterName, {musicEffect: effectId}, options);
     }
     await entity.write(clusterName, {musicEnabled: Number(enabled)}, options);
     const state = await entity.read(clusterName, enabled ? ['musicEnabled', 'musicEffect'] : ['musicEnabled'], options);
-    if (Number(state.musicEnabled) !== Number(enabled) || (enabled && state.musicEffect !== 3)) {
+    if (Number(state.musicEnabled) !== Number(enabled) || (enabled && state.musicEffect !== effectId)) {
         throw new Error('Music mode did not read back as written');
     }
 }
@@ -119,7 +124,7 @@ async function execute(entity, request) {
             return {count: await segmentCount(entity)};
         case 'music':
             if (typeof request.enabled !== 'boolean') throw new Error('Expected a boolean music mode');
-            await writeMusic(entity, request.enabled);
+            await writeMusic(entity, request.enabled, request.effect);
             return {};
         case 'stop':
         case 'segments':

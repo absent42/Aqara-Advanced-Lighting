@@ -234,10 +234,10 @@
       "message": "Music sync is unavailable for {device} (model: {model})."
     },
     "t2_strip_music_options": {
-      "message": "Use the running pattern with the default sensitivity on the T2 strip."
+      "message": "Choose a T2 strip music pattern and leave sensitivity at its default."
     },
     "t2_strip_music_effect_only": {
-      "message": "The running music pattern requires a T2 LED strip."
+      "message": "This music pattern requires a T2 LED strip."
     },
     "t2_strip_effect_colors": {
       "message": "Use non-black palette colors for the T2 strip breathing effect."
@@ -873,7 +873,7 @@
     },
     "set_music_sync": {
       "name": "Set music sync",
-      "description": "Use the built-in microphone on a supported Aqara LED strip. T2 strips on Zigbee2MQTT use the Running pattern and default sensitivity.",
+      "description": "Use the built-in microphone on a supported Aqara LED strip. T2 strips on Zigbee2MQTT support their own music patterns at the default sensitivity.",
       "fields": {
         "entity_id": {
           "name": "Light entity",

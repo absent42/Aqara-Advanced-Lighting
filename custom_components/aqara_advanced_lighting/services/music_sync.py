@@ -19,6 +19,7 @@ from ..const import (
     MODEL_T2_STRIP,
     STRIP_MODELS,
     T2_STRIP_MUSIC_EFFECT,
+    T2_STRIP_MUSIC_EFFECTS,
     MUSIC_SYNC_EFFECT_RANDOM,
     MUSIC_SYNC_SENSITIVITY_LOW,
 )
@@ -78,12 +79,13 @@ async def handle_set_music_sync(hass: HomeAssistant, call: ServiceCall) -> None:
 
         device_effect = effect
         if enabled and aqara_device.model_id == MODEL_T2_STRIP:
-            if effect not in (MUSIC_SYNC_EFFECT_RANDOM, T2_STRIP_MUSIC_EFFECT) or sensitivity != MUSIC_SYNC_SENSITIVITY_LOW:
+            if (effect != MUSIC_SYNC_EFFECT_RANDOM and effect not in T2_STRIP_MUSIC_EFFECTS) or sensitivity != MUSIC_SYNC_SENSITIVITY_LOW:
                 raise ServiceValidationError(
                     translation_domain=DOMAIN, translation_key="t2_strip_music_options",
                 )
-            device_effect = T2_STRIP_MUSIC_EFFECT
-        elif enabled and effect == T2_STRIP_MUSIC_EFFECT:
+            if effect == MUSIC_SYNC_EFFECT_RANDOM:
+                device_effect = T2_STRIP_MUSIC_EFFECT
+        elif enabled and effect in T2_STRIP_MUSIC_EFFECTS:
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="t2_strip_music_effect_only",
             )

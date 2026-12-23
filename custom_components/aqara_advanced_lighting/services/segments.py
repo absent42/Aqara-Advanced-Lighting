@@ -21,6 +21,7 @@ from ..const import (
     ATTR_SEGMENTS,
     ATTR_TURN_OFF_UNSPECIFIED,
     ATTR_TURN_ON,
+    DATA_ACTIVE_MUSIC_SYNC,
     DATA_DYNAMIC_SCENE_MANAGER,
     DATA_ENTITY_CONTROLLER,
     DOMAIN,
@@ -28,6 +29,7 @@ from ..const import (
     EVENT_ATTR_ENTITY_ID,
     EVENT_ATTR_PRESET,
     EVENT_EFFECT_ACTIVATED,
+    MODEL_T2_STRIP,
     STRIP_MODELS,
     PRESET_TYPE_SEGMENT_PATTERN,
     brightness_percent_to_device,
@@ -162,8 +164,13 @@ async def handle_set_segment_pattern(hass: HomeAssistant, call: ServiceCall) -> 
         if entity_controller:
             await entity_controller.stop_all_for_entity(entity_id)
 
-        # Capture state before turning on so off state is preserved for restore
-        entity_state_manager.capture_state(entity_id, aqara_device.name)
+        # Keep the snapshot captured before music sync when switching to a T2 pattern.
+        active_music = hass.data[DOMAIN]["entries"].get(entry_id, {}).get(DATA_ACTIVE_MUSIC_SYNC, {})
+        if aqara_device.model_id == MODEL_T2_STRIP and entity_id in active_music:
+            await entity_backend.async_stop_music_sync(entity_id)
+            active_music.pop(entity_id, None)
+        else:
+            entity_state_manager.capture_state(entity_id, aqara_device.name)
 
         # Ensure light is on if requested (after capture)
         await _ensure_light_on(hass, entity_id, turn_on)

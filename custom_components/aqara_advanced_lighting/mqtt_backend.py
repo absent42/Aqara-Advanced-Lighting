@@ -1101,7 +1101,7 @@ class MQTTBackend:
 
         if self._is_t2_strip(z2m_friendly_name):
             await self._async_t2_strip_command(
-                f"{base_topic}/{z2m_friendly_name}", "music", enabled=enabled,
+                f"{base_topic}/{z2m_friendly_name}", "music", enabled=enabled, effect=effect,
             )
             return
 

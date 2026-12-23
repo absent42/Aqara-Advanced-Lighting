@@ -365,6 +365,7 @@ def _build_presets_data() -> dict[str, Any]:
         "t2_bulb": [],
         "t1m": [],
         "t1_strip": [],
+        "t2_strip": [],
     }
 
     for preset_id, preset_data in EFFECT_PRESETS.items():
@@ -388,6 +389,8 @@ def _build_presets_data() -> dict[str, Any]:
             category = "t1m"
         elif MODEL_T1_STRIP in device_types:
             category = "t1_strip"
+        elif MODEL_T2_STRIP in device_types:
+            category = "t2_strip"
         else:
             continue
 

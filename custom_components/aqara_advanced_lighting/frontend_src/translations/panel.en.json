@@ -408,19 +408,16 @@
     "clear": "Clear",
     "swatch_label": "Color"
   },
-  "t2_strip_controls": {
-    "title": "T2 Strip controls",
-    "start_music": "Start Running",
-    "stop_music": "Stop music sync",
-    "previews": "Previews",
-    "breathing": "Breathing",
-    "red_blue": "Red and blue zones",
-    "stop_preview": "Stop preview",
-    "action_failed": "Could not apply the T2 Strip control."
-  },
   "music_sync": {
     "title": "Music Sync",
     "subtitle": "T1 Strip audio-reactive mode",
+    "t2_subtitle": "T2 Strip audio-reactive mode",
+    "effect_t2_default": "Default",
+    "effect_t2_flash": "Flash",
+    "effect_running": "Running",
+    "effect_t2_alternating": "Alternating",
+    "effect_t2_white_flash": "White flash",
+    "change_failed": "Could not update music sync.",
     "enabled_label": "Music sync",
     "sensitivity_label": "Sensitivity",
     "sensitivity_low": "Low",

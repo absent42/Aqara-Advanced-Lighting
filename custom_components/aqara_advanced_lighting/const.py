@@ -96,6 +96,9 @@ MODEL_T2_STRIP: Final = "lumi.models.4447_6212"
 T2_STRIP_CONTROL: Final = "t2_strip_control"
 T2_STRIP_RESULT: Final = "t2_strip_result"
 T2_STRIP_MUSIC_EFFECT: Final = "running"
+T2_STRIP_MUSIC_EFFECTS: Final = frozenset({
+    "t2_default", "t2_flash", T2_STRIP_MUSIC_EFFECT, "t2_alternating", "t2_white_flash",
+})
 T2_STRIP_MAX_SEGMENTS: Final = 128
 STRIP_MODELS: Final = frozenset({MODEL_T1_STRIP, MODEL_T2_STRIP})
 MODEL_T2_BULB_E26: Final = "lumi.light.agl001"
@@ -234,7 +237,7 @@ VALID_MUSIC_SYNC_EFFECTS: Final = {
     MUSIC_SYNC_EFFECT_BLINK,
     MUSIC_SYNC_EFFECT_RAINBOW,
     MUSIC_SYNC_EFFECT_WAVE,
-    T2_STRIP_MUSIC_EFFECT,
+    *T2_STRIP_MUSIC_EFFECTS,
 }
 
 # Music sync Z2M MQTT payload keys
@@ -674,6 +677,8 @@ MODEL_FRIENDLY_NAMES: Final = {
 # T2 Bulb presets
 PRESET_T2_CANDLELIGHT: Final = "t2_candlelight"
 PRESET_T2_BREATH: Final = "t2_breath"
+PRESET_T2_STRIP_BREATH: Final = "t2_strip_breath"
+PRESET_T2_STRIP_RED_BLUE: Final = "t2_strip_red_blue"
 PRESET_T2_COLORFUL: Final = "t2_colorful"
 PRESET_T2_SECURITY: Final = "t2_security"
 

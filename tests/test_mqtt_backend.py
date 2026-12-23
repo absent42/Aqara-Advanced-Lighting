@@ -1143,7 +1143,7 @@ async def test_t2_strip_actions_wait_for_converter_reply(
         ])
         await call("stop_effect", restore_state=False)
         hass.states.async_set(light.entity_id, "off")
-        await call("set_music_sync", enabled=True, audio_effect="running")
+        await call("set_music_sync", enabled=True, audio_effect="t2_alternating")
         assert power_requests == [light.entity_id]
         await call("set_music_sync", enabled=False)
         reject_operation = "effect"
@@ -1155,5 +1155,6 @@ async def test_t2_strip_actions_wait_for_converter_reply(
     ]
     assert [item["segment"] for item in requests[3]["segments"]] == list(range(1, 19))
     assert requests[5]["enabled"] is True
+    assert requests[5]["effect"] == "t2_alternating"
     assert requests[6]["enabled"] is False
     assert unsubscribe.call_count == len(requests)

@@ -46,6 +46,7 @@ from .const import (
     LOOP_MODE_COUNT,
     LOOP_MODE_ONCE,
     MODEL_T1_STRIP,
+    MODEL_T2_STRIP,
     MODEL_T1M_20_SEGMENT,
     MODEL_T1M_26_SEGMENT,
     MODEL_T2_BULB_E26,
@@ -102,6 +103,8 @@ from .const import (
     PRESET_T1_STRIP_RUNNING_UP_THAT_HILL,
     PRESET_T1_STRIP_NEON,
     PRESET_T2_BREATH,
+    PRESET_T2_STRIP_BREATH,
+    PRESET_T2_STRIP_RED_BLUE,
     PRESET_T2_CANDLELIGHT,
     PRESET_T2_COLORFUL,
     PRESET_T2_SECURITY,
@@ -111,6 +114,14 @@ from .const import (
 
 # Effect presets (T2 Bulb, T1M, T1 Strip)
 EFFECT_PRESETS: Final[dict[str, dict[str, Any]]] = {
+    PRESET_T2_STRIP_BREATH: {
+        "name": "Red and blue breathing",
+        "icon": "mdi:meditation",
+        "effect": EffectType.BREATHING,
+        "colors": [[255, 0, 0], [0, 0, 255]],
+        "speed": 30,
+        "device_types": [MODEL_T2_STRIP],
+    },
     # T2 Bulb presets
     PRESET_T2_CANDLELIGHT: {
         "name": "Candlelight",
@@ -480,6 +491,12 @@ EFFECT_PRESETS: Final[dict[str, dict[str, Any]]] = {
 
 # Segment pattern presets (T1M and T1 Strip)
 SEGMENT_PATTERN_PRESETS: Final[dict[str, dict[str, Any]]] = {
+    PRESET_T2_STRIP_RED_BLUE: {
+        "name": "Red and blue zones",
+        "icon": "mdi:led-strip-variant",
+        "segments": [[255, 0, 0], [0, 0, 255]],
+        "device_types": [MODEL_T2_STRIP],
+    },
     PRESET_SEGMENT_1: {
         "name": "Preset 1",
         "icon": "preset_01.svg",

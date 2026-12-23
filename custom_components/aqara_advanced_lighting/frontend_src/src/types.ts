@@ -207,6 +207,7 @@ export interface PresetsData {
     t2_bulb: DynamicEffectPreset[];
     t1m: DynamicEffectPreset[];
     t1_strip: DynamicEffectPreset[];
+    t2_strip?: DynamicEffectPreset[];
   };
   segment_patterns: SegmentPatternPreset[];
   cct_sequences: CCTSequencePreset[];
