@@ -26,7 +26,7 @@ type Z2MInstance = {
   title: string;
   backend_type: string;
   z2m_base_topic: string | null;
-  device_counts: { t2_rgb: number; t2_cct: number; t1m: number; t1_strip: number; other: number; total: number };
+  device_counts: { t2_rgb: number; t2_cct: number; t1m: number; t1_strip: number; t2_strip?: number; other: number; total: number };
   devices: string[];
 };
 
@@ -293,7 +293,7 @@ export class AqaraConfigTab extends LitElement {
     for (const entityId of this.selectedEntities) {
       const info = this.supportedEntities.get(entityId);
       if (!info?.ieee_address) continue;
-      if (info.device_type !== 't1m' && info.device_type !== 't1_strip') continue;
+      if (!['t1m', 't1_strip', 't2_strip'].includes(info.device_type)) continue;
       if (devices.has(info.ieee_address)) continue;
       const segmentCount = info.device_type === 't1_strip'
         ? this._getT1StripSegmentCount()
@@ -704,7 +704,7 @@ export class AqaraConfigTab extends LitElement {
     const deviceTypes = this._getSelectedDeviceTypes();
     const hasT2Device = deviceTypes.includes('t2_bulb') || deviceTypes.includes('t2_cct');
     const hasT1Strip = deviceTypes.includes('t1_strip');
-    const hasSegmentDevice = deviceTypes.includes('t1m') || deviceTypes.includes('t1_strip');
+    const hasSegmentDevice = deviceTypes.some(dt => ['t1m', 't1_strip', 't2_strip'].includes(dt));
 
     const transitionCurveEntity = this._findTransitionCurveEntity();
     const initialBrightnessEntity = this._findInitialBrightnessEntity();
@@ -780,6 +780,7 @@ export class AqaraConfigTab extends LitElement {
                     if (instance.device_counts.t2_cct > 0) typeCounts.push({ key: 't2_cct', count: instance.device_counts.t2_cct });
                     if (instance.device_counts.t1m > 0) typeCounts.push({ key: 't1m', count: instance.device_counts.t1m });
                     if (instance.device_counts.t1_strip > 0) typeCounts.push({ key: 't1_strip', count: instance.device_counts.t1_strip });
+                    if (instance.device_counts.t2_strip) typeCounts.push({ key: 't2_strip', count: instance.device_counts.t2_strip });
                     if (instance.device_counts.other > 0) typeCounts.push({ key: 'other', count: instance.device_counts.other });
 
                     return html`
@@ -1223,7 +1224,7 @@ export class AqaraConfigTab extends LitElement {
     if (segmentDevices.size === 0) {
       if (this.selectedEntities.length > 0) {
         const deviceTypes = this._getSelectedDeviceTypes();
-        const hasNonSegmentDevice = deviceTypes.some(dt => dt !== 't1m' && dt !== 't1_strip');
+        const hasNonSegmentDevice = deviceTypes.some(dt => !['t1m', 't1_strip', 't2_strip'].includes(dt));
         if (hasNonSegmentDevice) {
           return html`
             <ha-expansion-panel outlined .expanded=${false}>

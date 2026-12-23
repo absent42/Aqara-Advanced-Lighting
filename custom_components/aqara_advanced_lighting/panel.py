@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     from .user_preferences_store import UserPreferencesStore
 
 from .audio_mode_handlers import serialise_mode_registry
+from .mqtt_backend import MQTTBackend
 from .preset_store import get_preset_store
 from .user_preferences_store import _UNSET
 
@@ -57,6 +58,7 @@ from .const import (
     MODEL_T1M_20_SEGMENT,
     MODEL_T1M_26_SEGMENT,
     MODEL_T1_STRIP,
+    MODEL_T2_STRIP,
     MODEL_T2_BULB_E26,
     MODEL_T2_BULB_E27,
     MODEL_T2_BULB_GU10_110V,
@@ -110,6 +112,8 @@ def _classify_device_type(model_id: str) -> str:
         return "t1m"
     if model_id == MODEL_T1_STRIP:
         return "t1_strip"
+    if model_id == MODEL_T2_STRIP:
+        return "t2_strip"
     if model_id in _T2_BULB_MODEL_IDS:
         return "t2_bulb"
     if model_id in _T2_CCT_MODEL_IDS:
@@ -1688,6 +1692,7 @@ class SupportedEntitiesView(HomeAssistantView):
 
         supported_entities: dict[str, dict[str, Any]] = {}
         instances: list[dict[str, Any]] = []
+        t2_strips: dict[str, MQTTBackend] = {}
 
         # Iterate over all config entries for this integration
         entries_data = hass.data[DOMAIN].get("entries", {})
@@ -1711,6 +1716,7 @@ class SupportedEntitiesView(HomeAssistantView):
                 "t2_cct": 0,
                 "t1m": 0,
                 "t1_strip": 0,
+                "t2_strip": 0,
                 "other": 0,
                 "total": 0,
             }
@@ -1774,6 +1780,8 @@ class SupportedEntitiesView(HomeAssistantView):
                 from .light_capabilities import get_segment_count
 
                 segment_count = get_segment_count(model_id)
+                if model_id == MODEL_T2_STRIP and isinstance(backend, MQTTBackend):
+                    t2_strips[entity_id] = backend
 
                 supported_entities[entity_id] = {
                     "entity_id": entity_id,
@@ -1784,6 +1792,20 @@ class SupportedEntitiesView(HomeAssistantView):
                     "ieee_address": aqara_device.identifier,
                     "segment_count": segment_count,
                 }
+
+        async def load_t2_segment_count(entity_id: str, backend: MQTTBackend) -> None:
+            try:
+                async with asyncio.timeout(5):
+                    count = await backend.async_get_t2_strip_segment_count(entity_id)
+            except (HomeAssistantError, TimeoutError):
+                _LOGGER.debug("T2 strip segment count unavailable for %s", entity_id)
+                return
+            supported_entities[entity_id]["segment_count"] = count
+
+        await asyncio.gather(*(
+            load_t2_segment_count(entity_id, backend)
+            for entity_id, backend in t2_strips.items()
+        ))
 
         # Detect light groups where ALL members are supported Aqara devices
         light_groups: list[dict[str, Any]] = []

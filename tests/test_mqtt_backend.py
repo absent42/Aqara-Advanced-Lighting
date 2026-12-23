@@ -1072,6 +1072,7 @@ async def test_t2_strip_actions_wait_for_converter_reply(
 ) -> None:
     """Route the real actions to the T2 and ignore replies to earlier requests."""
     from homeassistant.exceptions import HomeAssistantError
+    from custom_components.aqara_advanced_lighting.panel import SupportedEntitiesView
 
     mock_state_manager.is_effect_active.return_value = False
     mock_state_manager.get_device_state.return_value = None
@@ -1121,6 +1122,13 @@ async def test_t2_strip_actions_wait_for_converter_reply(
         patch("homeassistant.components.mqtt.async_subscribe", side_effect=subscribe),
         patch("homeassistant.components.mqtt.async_publish", side_effect=publish),
     ):
+        response = await SupportedEntitiesView().get(MagicMock(app={"hass": hass}))
+        entity = next(
+            row for row in json.loads(response.text)["entities"]
+            if row["entity_id"] == light.entity_id
+        )
+        assert entity["device_type"] == "t2_strip"
+        assert entity["segment_count"] == 18
         await call("set_dynamic_effect", effect="breathing", speed=30, color_1=[255, 0, 0])
         await call("set_segment_pattern", segment_colors=[
             {"segment": "1-9", "color": {"r": 255, "g": 0, "b": 0}},
@@ -1134,9 +1142,9 @@ async def test_t2_strip_actions_wait_for_converter_reply(
             await call("set_dynamic_effect", effect="breathing", speed=30, color_1=[255, 0, 0])
 
     assert [request["operation"] for request in requests] == [
-        "effect", "count", "segments", "stop", "music", "music", "effect",
+        "count", "effect", "count", "segments", "stop", "music", "music", "effect",
     ]
-    assert [item["segment"] for item in requests[2]["segments"]] == list(range(1, 19))
-    assert requests[4]["enabled"] is True
-    assert requests[5]["enabled"] is False
+    assert [item["segment"] for item in requests[3]["segments"]] == list(range(1, 19))
+    assert requests[5]["enabled"] is True
+    assert requests[6]["enabled"] is False
     assert unsubscribe.call_count == len(requests)

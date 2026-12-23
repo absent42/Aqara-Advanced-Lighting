@@ -18,6 +18,7 @@ interface DraggableColor extends XYColor, ReorderableStepItem {}
 // Effect types available for each device
 const EFFECT_TYPES: Record<string, string[]> = {
   t2_bulb: ['breathing', 'candlelight', 'fading', 'flash'],
+  t2_strip: ['breathing'],
   t1: ['flow1', 'flow2', 'fading', 'hopping', 'breathing', 'rolling'],
   t1m: ['flow1', 'flow2', 'fading', 'hopping', 'breathing', 'rolling'],
   t1_strip: ['breathing', 'rainbow1', 'chasing', 'flash', 'hopping', 'rainbow2', 'flicker', 'dash'],
@@ -198,7 +199,7 @@ export class EffectEditor extends ReorderableStepsMixin(LitElement) {
       this.deviceContext?.deviceType
     ) {
       this._deviceType = this.deviceContext.deviceType;
-      this._effect = '';
+      this._effect = this._deviceType === 't2_strip' ? 'breathing' : '';
       // Default to all segments selected for T1 Strip
       if (this._deviceType === 't1_strip' && !this._segments) {
         this._segments = 'all';
@@ -327,8 +328,7 @@ export class EffectEditor extends ReorderableStepsMixin(LitElement) {
   private _handleDeviceTypeChange(e: CustomEvent): void {
     this._deviceType = e.detail.value || 't2_bulb';
     this._hasUserInteraction = true;
-    // Reset effect to empty so user must select from new device's effects
-    this._effect = '';
+    this._effect = this._deviceType === 't2_strip' ? 'breathing' : '';
     // Default to all segments selected for T1 Strip
     if (this._deviceType === 't1_strip' && !this._segments) {
       this._segments = 'all';
@@ -501,7 +501,7 @@ export class EffectEditor extends ReorderableStepsMixin(LitElement) {
       data.effect_segments = this._segments;
     }
 
-    if (this._audioEnabled && this._audioEntity) {
+    if (this._deviceType !== 't2_strip' && this._audioEnabled && this._audioEntity) {
       data.audio_config = {
         audio_entity: this._audioEntity,
         audio_sensitivity: this._audioSensitivity,
@@ -583,6 +583,7 @@ export class EffectEditor extends ReorderableStepsMixin(LitElement) {
       label,
     }));
 
+    deviceOptions.push({ value: 't2_strip', label: this._localize('devices.t2_strip') });
     const availableEffects = EFFECT_TYPES[this._deviceType] || [];
     const showSegments = this._deviceType === 't1_strip';
 
@@ -772,7 +773,7 @@ export class EffectEditor extends ReorderableStepsMixin(LitElement) {
           </div>
         </div>
 
-        ${this._deviceType !== 't2_bulb' && this._deviceType !== 't2_cct' ? html`
+        ${this._deviceType !== 't2_bulb' && this._deviceType !== 't2_cct' && this._deviceType !== 't2_strip' ? html`
         <!-- Audio Reactive Section -->
         <div class="form-section">
           <div class="form-section boolean-left">

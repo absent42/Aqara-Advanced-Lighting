@@ -66,6 +66,7 @@ export class SegmentSelector extends ReorderableStepsMixin(LitElement) {
   @property({ type: String }) initialPatternMode?: PatternMode;
   @property({ type: Array }) zones: SegmentZoneResolved[] = [];
   @property({ type: Boolean }) turnOffUnspecified = true;
+  @property({ type: Boolean }) requireTurnOffUnspecified = false;
   @property({ type: Boolean }) hideControls = false;
 
   /**
@@ -2044,6 +2045,7 @@ export class SegmentSelector extends ReorderableStepsMixin(LitElement) {
         <label class="option-item">
           <ha-switch
             .checked=${this.turnOffUnspecified}
+            .disabled=${this.requireTurnOffUnspecified}
             @change=${this._handleTurnOffUnspecifiedChange}
           ></ha-switch>
           <span class="option-label">${this._localize('editors.turn_off_unspecified_label')}</span>

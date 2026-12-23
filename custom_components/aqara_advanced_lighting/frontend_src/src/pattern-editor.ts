@@ -22,6 +22,7 @@ export class PatternEditor extends LitElement {
   @property({ type: Boolean }) public hasSelectedEntities = false;
   @property({ type: Boolean }) public isCompatible = true;
   @property({ type: Number }) public stripSegmentCount = 10; // Default 2 meters (out-of-box T1 Strip length)
+  @property({ type: Number }) public t2StripSegmentCount = 0;
   @property({ type: Object }) public deviceContext?: DeviceContext;
   @property({ type: Array }) public colorHistory: XYColor[] = [];
   @property({ type: Boolean }) public previewActive = false;
@@ -212,8 +213,10 @@ export class PatternEditor extends LitElement {
       this._deviceType = this.deviceContext.deviceType;
     }
 
-    // When stripSegmentCount changes and device type is t1_strip, clean up segments beyond the new count
-    if (changedProps.has('stripSegmentCount') && this._deviceType === 't1_strip') {
+    if (
+      (changedProps.has('stripSegmentCount') && this._deviceType === 't1_strip') ||
+      (changedProps.has('t2StripSegmentCount') && this._deviceType === 't2_strip' && this.t2StripSegmentCount > 0)
+    ) {
       const maxSegments = this._getMaxSegments();
       let needsUpdate = false;
       const newSegments = new Map<number, XYColor>();
@@ -239,9 +242,8 @@ export class PatternEditor extends LitElement {
   }
 
   private _getMaxSegments(): number {
-    if (this._deviceType === 't1_strip') {
-      return this.stripSegmentCount;
-    }
+    if (this._deviceType === 't1_strip') return this.stripSegmentCount;
+    if (this._deviceType === 't2_strip') return this.t2StripSegmentCount;
     return SEGMENT_COUNTS[this._deviceType] || 26;
   }
 
@@ -447,7 +449,7 @@ export class PatternEditor extends LitElement {
       icon: this._icon || undefined,
       device_type: this._deviceType,
       segments,
-      turn_off_unspecified: this._turnOffUnspecified,
+      turn_off_unspecified: this._deviceType === 't2_strip' || this._turnOffUnspecified,
       thumbnail: this._thumbnail || undefined,
     };
   }
@@ -456,7 +458,7 @@ export class PatternEditor extends LitElement {
     if (!this.hass || this._previewing) return;
 
     const pattern = this._getCurrentPattern();
-    if (pattern.size === 0) return;
+    if (pattern.size === 0 || this._getMaxSegments() === 0) return;
 
     this._previewing = true;
     try {
@@ -520,7 +522,7 @@ export class PatternEditor extends LitElement {
   }
 
   private _canSave(): boolean {
-    if (!this._name.trim()) return false;
+    if (!this._name.trim() || this._getMaxSegments() === 0) return false;
     const pattern = this._getCurrentPattern();
     return pattern.size > 0;
   }
@@ -542,6 +544,16 @@ export class PatternEditor extends LitElement {
       value,
       label: value === 't1_strip' ? `T1 Strip (${this.stripSegmentCount} segments)` : label,
     }));
+
+    if (this.t2StripSegmentCount || this._deviceType === 't2_strip') {
+      deviceOptions.push({
+        value: 't2_strip',
+        label: this.t2StripSegmentCount
+          ? this._localize('devices.t2_strip_segments', { count: String(this.t2StripSegmentCount) })
+          : this._localize('devices.t2_strip'),
+      });
+    }
+    const isT2Strip = this._deviceType === 't2_strip';
 
     return html`
       <div class="editor-content">
@@ -592,6 +604,9 @@ export class PatternEditor extends LitElement {
           </div>
         </div>
 
+        ${isT2Strip && !this.t2StripSegmentCount ? html`
+          <ha-alert alert-type="warning">${this._localize('editors.t2_strip_count_unavailable')}</ha-alert>
+        ` : html`
         <div class="form-section">
           <span class="form-label">${this._localize('editors.segment_grid_label')}</span>
           <segment-selector
@@ -612,7 +627,8 @@ export class PatternEditor extends LitElement {
             .translations=${this.translations}
             .colorHistory=${this.colorHistory}
             .zones=${this.deviceContext?.zones || []}
-            .turnOffUnspecified=${this._turnOffUnspecified}
+            .turnOffUnspecified=${isT2Strip || this._turnOffUnspecified}
+            .requireTurnOffUnspecified=${isT2Strip}
             .enableImageExtraction=${true}
             @extracted-thumbnail=${this._handleExtractedThumbnail}
             @color-value-changed=${this._handleColorValueChange}
@@ -621,7 +637,7 @@ export class PatternEditor extends LitElement {
             @block-colors-changed=${this._handleBlockColorsChange}
             @turn-off-unspecified-changed=${this._handleTurnOffUnspecifiedChange}
           ></segment-selector>
-        </div>
+        </div>`}
 
         ${!this.hasSelectedEntities
           ? html`
