@@ -87,7 +87,15 @@ export function resolveFavorites(
         break;
       }
       case 'segment_sequence': {
-        preset = presets.segment_sequences?.find(p => p.id === ref.id) || null;
+        const builtin = presets.segment_sequences?.find(p => p.id === ref.id);
+        preset = builtin || null;
+        if (builtin?.device_types?.length === 1 && builtin.device_types[0] === T2_STRIP_MODEL_ID) {
+          deviceType = 't2_strip';
+        } else if (builtin && !builtin.device_types?.includes(T2_STRIP_MODEL_ID) &&
+          deviceTypes.every(type => type === 't2_strip') && !options.skipCompatibility) {
+          preset = null;
+          break;
+        }
         if (!preset) {
           const userPreset = userPresets.segment_sequence_presets?.find(p => p.id === ref.id);
           if (userPreset) {

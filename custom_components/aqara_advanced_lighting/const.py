@@ -758,6 +758,8 @@ PRESET_SEGMENT_12: Final = "segment_12"
 
 # Segment sequence presets
 PRESET_SEGMENT_SEQ_LOADING_BAR: Final = "loading_bar"
+PRESET_SEGMENT_SEQ_T2_COLOR_SWEEP: Final = "t2_color_sweep"
+PRESET_SEGMENT_SEQ_T2_RAINBOW_BLOCKS: Final = "t2_rainbow_blocks"
 PRESET_SEGMENT_SEQ_WAVE: Final = "wave"
 PRESET_SEGMENT_SEQ_SPARKLE: Final = "sparkle"
 PRESET_SEGMENT_SEQ_THEATER_CHASE: Final = "theater_chase"

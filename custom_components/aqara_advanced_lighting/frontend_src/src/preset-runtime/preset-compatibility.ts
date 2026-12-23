@@ -25,7 +25,7 @@ export function getCapabilityFlags(deviceTypes: string[]): FilteredPresets {
     // Effects, segment patterns, segment sequences: Aqara-only (require MQTT)
     showDynamicEffects: hasSelection && (hasT2 || hasT1M || hasT1Strip || hasT2Strip),
     showSegmentPatterns: hasSelection && (hasT1M || hasT1Strip || hasT2Strip),
-    showSegmentSequences: hasSelection && (hasT1M || hasT1Strip),
+    showSegmentSequences: hasSelection && (hasT1M || hasT1Strip || hasT2Strip),
     // CCT sequences: Aqara + generic lights with color_temp support
     showCCTSequences: hasSelection && (hasT2 || hasT2CCT || hasT1MWhite || hasT1Strip || hasT2Strip || hasGenericRGB || hasGenericCCT),
     // Dynamic scenes: Any light with color capability (RGB or CCT - backend adapts colors)
@@ -88,7 +88,7 @@ export function isPresetCompatible(
     case 'effect': return flags.showDynamicEffects && isDeviceTypeMatch(presetDeviceType);
     case 'segment_pattern': return flags.showSegmentPatterns && isDeviceTypeMatch(presetDeviceType);
     case 'cct_sequence': return flags.showCCTSequences;
-    case 'segment_sequence': return presetDeviceType !== 't2_strip' && flags.showSegmentSequences && isDeviceTypeMatch(presetDeviceType);
+    case 'segment_sequence': return flags.showSegmentSequences && isDeviceTypeMatch(presetDeviceType);
     case 'dynamic_scene': return flags.showDynamicScenes;
     default: return false;
   }

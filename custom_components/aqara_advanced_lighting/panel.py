@@ -466,6 +466,7 @@ def _build_presets_data() -> dict[str, Any]:
                 "loop_mode": preset_data["loop_mode"],
                 "loop_count": preset_data.get("loop_count"),
                 "end_behavior": preset_data["end_behavior"],
+                "device_types": preset_data.get("device_types", []),
             }
         )
 

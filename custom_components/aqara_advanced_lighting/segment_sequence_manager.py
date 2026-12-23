@@ -9,9 +9,11 @@ from .base_sequence_manager import BaseSequenceManager
 from .const import (
     DATA_SEGMENT_ZONE_STORE,
     DOMAIN,
+    MODEL_T2_STRIP,
     SEQUENCE_TYPE_SEGMENT,
 )
 from .models import SegmentSequence, RGBColor, SegmentColor
+from .segment_utils import parse_segment_range
 
 if TYPE_CHECKING:
     from .models import SegmentSequenceStep
@@ -27,6 +29,40 @@ class SegmentSequenceManager(BaseSequenceManager[SegmentSequence]):
         """Initialize the segment sequence manager."""
         super().__init__(*args, **kwargs)
         self._total_segments: dict[str, int] = {}
+        self._t2_frames: dict[str, dict[int, SegmentColor]] = {}
+
+    @override
+    def _cleanup_entity(self, entity_id: str) -> None:
+        if self._t2_frames.pop(entity_id, None) is not None:
+            self._total_segments.pop(entity_id, None)
+        super()._cleanup_entity(entity_id)
+
+    @override
+    async def _restore_entity_state(self, entity_id: str) -> None:
+        if entity_id in self._t2_frames:
+            try:
+                await self.backend.async_stop_effect(entity_id)
+            except Exception:
+                _LOGGER.exception("Failed to stop T2 strip preview for %s", entity_id)
+        await super()._restore_entity_state(entity_id)
+
+    async def _send_step_colors(
+        self, entity_id: str, changes: list[SegmentColor],
+    ) -> None:
+        frame = self._t2_frames.get(entity_id)
+        if frame is None:
+            await self.backend.async_send_segment_pattern(entity_id, changes)
+            return
+
+        # A T2 preview replaces the entire strip. Keep the last confirmed frame
+        # so the next update preserves zones the step does not touch.
+        next_frame = frame | {int(color.segment): color for color in changes}
+        try:
+            await self.backend.async_send_segment_pattern(entity_id, list(next_frame.values()))
+        except Exception:
+            await self._restore_entity_state(entity_id)
+            raise
+        self._t2_frames[entity_id] = next_frame
 
     # -- BaseSequenceManager hooks --
 
@@ -52,7 +88,10 @@ class SegmentSequenceManager(BaseSequenceManager[SegmentSequence]):
         self, entity_id: str, sequence: SegmentSequence
     ) -> bool:
         """Get segment count and optionally clear segments before starting."""
-        total_segments = self._total_segments.get(entity_id) or await self._get_device_segment_count(entity_id)
+        device = self.backend.get_device_for_entity(entity_id)
+        is_t2 = device is not None and device.model_id == MODEL_T2_STRIP
+        total_segments = None if is_t2 else self._total_segments.get(entity_id)
+        total_segments = total_segments or await self._get_device_segment_count(entity_id)
         _LOGGER.info("Segment count for %s: %d", entity_id, total_segments)
         if total_segments == 0:
             _LOGGER.error(
@@ -61,6 +100,12 @@ class SegmentSequenceManager(BaseSequenceManager[SegmentSequence]):
             return False
 
         self._total_segments[entity_id] = total_segments
+        if is_t2:
+            black = RGBColor(0, 0, 0)
+            self._t2_frames[entity_id] = {
+                segment: SegmentColor(segment, black)
+                for segment in range(1, total_segments + 1)
+            }
 
         _LOGGER.info(
             "Checking clear_segments flag: %s", sequence.clear_segments
@@ -123,6 +168,8 @@ class SegmentSequenceManager(BaseSequenceManager[SegmentSequence]):
             )
             return True  # Continue to next step
 
+        is_t2 = entity_id in self._t2_frames
+
         # Get segment color assignments
         if seg_step.segment_colors:
             segment_colors = seg_step.segment_colors
@@ -131,9 +178,14 @@ class SegmentSequenceManager(BaseSequenceManager[SegmentSequence]):
                 len(segment_colors),
             )
         else:
-            segments = self._parse_segment_range(
-                seg_step.segments, total_segments, entity_id=entity_id
-            )
+            if is_t2:
+                segments = parse_segment_range(
+                    seg_step.segments, total_segments, zones=self._get_zones_for_entity(entity_id),
+                )
+            else:
+                segments = self._parse_segment_range(
+                    seg_step.segments, total_segments, entity_id=entity_id
+                )
             if not segments:
                 _LOGGER.warning(
                     "No valid segments for step %d", step_index + 1
@@ -143,13 +195,21 @@ class SegmentSequenceManager(BaseSequenceManager[SegmentSequence]):
                 segments, seg_step.colors, seg_step.mode
             )
 
+        if is_t2 and seg_step.segment_colors:
+            zones = self._get_zones_for_entity(entity_id)
+            segment_colors = [
+                SegmentColor(segment, color.color)
+                for color in segment_colors
+                for segment in parse_segment_range(str(color.segment), total_segments, zones=zones)
+            ]
+
         # Apply activation pattern
         if seg_step.activation_pattern == "all":
             try:
-                await self.backend.async_send_segment_pattern(
-                    entity_id, segment_colors
-                )
+                await self._send_step_colors(entity_id, segment_colors)
             except Exception as ex:
+                if is_t2:
+                    raise
                 _LOGGER.warning(
                     "Failed to apply segment pattern for %s: %s",
                     entity_id,
@@ -187,7 +247,9 @@ class SegmentSequenceManager(BaseSequenceManager[SegmentSequence]):
 
             color_map = {sc.segment: sc.color for sc in segment_colors}
 
-            for segment in ordered_segments:
+            loop = asyncio.get_running_loop()
+            step_started = loop.time()
+            for index, segment in enumerate(ordered_segments):
                 if stop_event.is_set():
                     return False
 
@@ -196,10 +258,10 @@ class SegmentSequenceManager(BaseSequenceManager[SegmentSequence]):
                         segment=segment, color=color_map[segment]
                     )
                     try:
-                        await self.backend.async_send_segment_pattern(
-                            entity_id, [segment_color]
-                        )
+                        await self._send_step_colors(entity_id, [segment_color])
                     except Exception as ex:
+                        if is_t2:
+                            raise
                         _LOGGER.warning(
                             "Failed to apply segment %d for %s: %s",
                             segment,
@@ -207,11 +269,12 @@ class SegmentSequenceManager(BaseSequenceManager[SegmentSequence]):
                             ex,
                         )
 
-                if segment_delay > 0:
+                delay = segment_delay
+                if is_t2:
+                    delay = step_started + (index + 1) * segment_delay - loop.time()
+                if delay > 0:
                     try:
-                        await asyncio.wait_for(
-                            stop_event.wait(), timeout=segment_delay
-                        )
+                        await asyncio.wait_for(stop_event.wait(), timeout=delay)
                         return False  # Stop event was set
                     except asyncio.TimeoutError:
                         pass  # Normal - delay elapsed
@@ -433,7 +496,7 @@ class SegmentSequenceManager(BaseSequenceManager[SegmentSequence]):
             Number of segments, or 0 if unknown
         """
         from .light_capabilities import get_segment_count
-        from .const import MODEL_T1_STRIP, MODEL_T2_STRIP
+        from .const import MODEL_T1_STRIP
         from .mqtt_backend import MQTTBackend
         from homeassistant.helpers import entity_registry as er
 

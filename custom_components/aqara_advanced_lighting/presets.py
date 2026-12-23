@@ -73,6 +73,8 @@ from .const import (
     PRESET_SEGMENT_11,
     PRESET_SEGMENT_12,
     PRESET_SEGMENT_SEQ_LOADING_BAR,
+    PRESET_SEGMENT_SEQ_T2_COLOR_SWEEP,
+    PRESET_SEGMENT_SEQ_T2_RAINBOW_BLOCKS,
     PRESET_SEGMENT_SEQ_RAINBOW_FILL,
     PRESET_SEGMENT_SEQ_SPARKLE,
     PRESET_SEGMENT_SEQ_STELLA_BLUE,
@@ -108,6 +110,7 @@ from .const import (
     PRESET_T2_CANDLELIGHT,
     PRESET_T2_COLORFUL,
     PRESET_T2_SECURITY,
+    SEGMENT_MODE_BLOCKS_EXPAND,
     SEGMENT_MODE_BLOCKS_REPEAT,
     SEGMENT_MODE_GRADIENT,
 )
@@ -802,6 +805,7 @@ SEGMENT_SEQUENCE_PRESETS: Final[dict[str, dict[str, Any]]] = {
     PRESET_SEGMENT_SEQ_LOADING_BAR: {
         "name": "Loading Bar",
         "icon": "mdi:progress-download",
+        "device_types": [MODEL_T1M_20_SEGMENT, MODEL_T1M_26_SEGMENT, MODEL_T1_STRIP, MODEL_T2_STRIP],
         "steps": [
             {
                 "segments": "all",
@@ -818,6 +822,56 @@ SEGMENT_SEQUENCE_PRESETS: Final[dict[str, dict[str, Any]]] = {
                 "duration": 15.0,
                 "hold": 5.0,
                 "activation_pattern": ACTIVATION_EDGES_IN,
+            },
+        ],
+        "loop_mode": LOOP_MODE_CONTINUOUS,
+        "end_behavior": END_BEHAVIOR_MAINTAIN,
+    },
+    PRESET_SEGMENT_SEQ_T2_COLOR_SWEEP: {
+        "name": "Color Sweep",
+        "icon": "mdi:wave",
+        "device_types": [MODEL_T2_STRIP],
+        "steps": [
+            {
+                "segments": "all",
+                "colors": [[255, 83, 74]],
+                "mode": SEGMENT_MODE_BLOCKS_EXPAND,
+                "duration": 12.0,
+                "hold": 1.0,
+                "activation_pattern": ACTIVATION_SEQUENTIAL_FORWARD,
+            },
+            {
+                "segments": "all",
+                "colors": [[26, 152, 249]],
+                "mode": SEGMENT_MODE_BLOCKS_EXPAND,
+                "duration": 12.0,
+                "hold": 1.0,
+                "activation_pattern": ACTIVATION_SEQUENTIAL_REVERSE,
+            },
+        ],
+        "loop_mode": LOOP_MODE_CONTINUOUS,
+        "end_behavior": END_BEHAVIOR_MAINTAIN,
+    },
+    PRESET_SEGMENT_SEQ_T2_RAINBOW_BLOCKS: {
+        "name": "Rainbow Blocks",
+        "icon": "mdi:format-color-fill",
+        "device_types": [MODEL_T2_STRIP],
+        "steps": [
+            {
+                "segments": "all",
+                "colors": [[255, 0, 0], [255, 180, 0], [0, 255, 0], [0, 0, 255], [139, 0, 255]],
+                "mode": SEGMENT_MODE_BLOCKS_EXPAND,
+                "duration": 0.0,
+                "hold": 3.0,
+                "activation_pattern": ACTIVATION_ALL,
+            },
+            {
+                "segments": "all",
+                "colors": [[139, 0, 255], [255, 0, 0], [255, 180, 0], [0, 255, 0], [0, 0, 255]],
+                "mode": SEGMENT_MODE_BLOCKS_EXPAND,
+                "duration": 0.0,
+                "hold": 3.0,
+                "activation_pattern": ACTIVATION_ALL,
             },
         ],
         "loop_mode": LOOP_MODE_CONTINUOUS,

@@ -164,6 +164,7 @@ export interface SegmentSequenceStep {
 
 export interface SegmentSequencePreset {
   id: string;
+  device_types?: string[];
   name: string;
   icon?: string;
   steps: SegmentSequenceStep[];

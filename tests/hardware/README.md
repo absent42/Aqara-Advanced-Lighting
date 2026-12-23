@@ -20,7 +20,7 @@ With the branch installed in a test instance, target the strip in **Developer To
 - **Stop effect** (`aqara_advanced_lighting.stop_effect`). Stops the preview and can restore the previous light state.
 - **Set music sync** (`aqara_advanced_lighting.set_music_sync`). Set `enabled: true` and choose a T2 music effect. Use `enabled: false` to stop it.
 
-An animation preview supports up to eight non-black palette colors. A segment preview replaces the whole layout. To submit a partial pattern, enable `turn_off_unspecified` so the remaining zones are explicitly switched off. Patterns with too many distinct color runs to fit one Zigbee frame return an error. T2 music sync uses the device’s default sensitivity. The Activate tab uses the standard Music Sync, Dynamic Effects, and Segment Patterns sections for T2 targets, and the editors support custom presets for the strip. Segment sequences and ZHA support are pending.
+An animation preview supports up to eight non-black palette colors. A segment preview replaces the whole layout. To submit a partial pattern, enable `turn_off_unspecified` so the remaining zones are explicitly switched off. Patterns with too many distinct color runs to fit one Zigbee frame return an error. T2 music sync uses the device’s default sensitivity. The Activate tab uses the standard Music Sync, Dynamic Effects, and Segment Patterns sections for T2 targets, and the editors support custom presets for the strip. T2 segment sequences support ordered activation and full-strip frames. Unspecified zones start dark and keep their last sequence color across steps unless the step explicitly clears them. Complex layouts remain subject to the single-frame limit. ZHA support is pending.
 
 ## Hardware results
 
