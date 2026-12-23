@@ -509,7 +509,7 @@ SEGMENT_PATTERN_PRESETS: Final[dict[str, dict[str, Any]]] = {
             [227, 57, 72], [227, 57, 72], [227, 57, 72], [227, 57, 72],
             [227, 57, 72], [227, 57, 72],
         ],
-        "device_types": [MODEL_T1M_20_SEGMENT, MODEL_T1M_26_SEGMENT, MODEL_T1_STRIP],
+        "device_types": [MODEL_T1M_20_SEGMENT, MODEL_T1M_26_SEGMENT, MODEL_T1_STRIP, MODEL_T2_STRIP],
     },
     PRESET_SEGMENT_2: {
         "name": "Preset 2",
@@ -523,7 +523,7 @@ SEGMENT_PATTERN_PRESETS: Final[dict[str, dict[str, Any]]] = {
             [251, 125, 28], [251, 125, 28], [251, 125, 28], [251, 125, 28],
             [251, 125, 28], [251, 125, 28],
         ],
-        "device_types": [MODEL_T1M_20_SEGMENT, MODEL_T1M_26_SEGMENT, MODEL_T1_STRIP],
+        "device_types": [MODEL_T1M_20_SEGMENT, MODEL_T1M_26_SEGMENT, MODEL_T1_STRIP, MODEL_T2_STRIP],
     },
     PRESET_SEGMENT_3: {
         "name": "Preset 3",
@@ -537,7 +537,7 @@ SEGMENT_PATTERN_PRESETS: Final[dict[str, dict[str, Any]]] = {
             [40, 137, 243], [40, 137, 243], [40, 137, 243], [40, 137, 243],
             [40, 137, 243], [40, 137, 243],
         ],
-        "device_types": [MODEL_T1M_20_SEGMENT, MODEL_T1M_26_SEGMENT, MODEL_T1_STRIP],
+        "device_types": [MODEL_T1M_20_SEGMENT, MODEL_T1M_26_SEGMENT, MODEL_T1_STRIP, MODEL_T2_STRIP],
     },
     PRESET_SEGMENT_4: {
         "name": "Preset 4",
@@ -551,7 +551,7 @@ SEGMENT_PATTERN_PRESETS: Final[dict[str, dict[str, Any]]] = {
             [149, 70, 226], [149, 70, 226], [149, 70, 226], [149, 70, 226],
             [149, 70, 226], [149, 70, 226],
         ],
-        "device_types": [MODEL_T1M_20_SEGMENT, MODEL_T1M_26_SEGMENT, MODEL_T1_STRIP],
+        "device_types": [MODEL_T1M_20_SEGMENT, MODEL_T1M_26_SEGMENT, MODEL_T1_STRIP, MODEL_T2_STRIP],
     },
     PRESET_SEGMENT_5: {
         "name": "Preset 5",
@@ -565,7 +565,7 @@ SEGMENT_PATTERN_PRESETS: Final[dict[str, dict[str, Any]]] = {
             [255, 135, 29], [255, 135, 29], [255, 135, 29], [255, 135, 29],
             [255, 135, 29], [255, 135, 29],
         ],
-        "device_types": [MODEL_T1M_20_SEGMENT, MODEL_T1M_26_SEGMENT, MODEL_T1_STRIP],
+        "device_types": [MODEL_T1M_20_SEGMENT, MODEL_T1M_26_SEGMENT, MODEL_T1_STRIP, MODEL_T2_STRIP],
     },
     PRESET_SEGMENT_6: {
         "name": "Preset 6",
@@ -579,7 +579,7 @@ SEGMENT_PATTERN_PRESETS: Final[dict[str, dict[str, Any]]] = {
             [180, 114, 232], [180, 114, 232], [180, 114, 232], [180, 114, 232],
             [180, 114, 232], [180, 114, 232],
         ],
-        "device_types": [MODEL_T1M_20_SEGMENT, MODEL_T1M_26_SEGMENT, MODEL_T1_STRIP],
+        "device_types": [MODEL_T1M_20_SEGMENT, MODEL_T1M_26_SEGMENT, MODEL_T1_STRIP, MODEL_T2_STRIP],
     },
     PRESET_SEGMENT_7: {
         "name": "Preset 7",
@@ -593,7 +593,7 @@ SEGMENT_PATTERN_PRESETS: Final[dict[str, dict[str, Any]]] = {
             [255, 134, 125], [70, 96, 255], [70, 96, 255], [70, 96, 255],
             [70, 96, 255], [70, 96, 255],
         ],
-        "device_types": [MODEL_T1M_20_SEGMENT, MODEL_T1M_26_SEGMENT, MODEL_T1_STRIP],
+        "device_types": [MODEL_T1M_20_SEGMENT, MODEL_T1M_26_SEGMENT, MODEL_T1_STRIP, MODEL_T2_STRIP],
     },
     PRESET_SEGMENT_8: {
         "name": "Preset 8",
@@ -607,7 +607,7 @@ SEGMENT_PATTERN_PRESETS: Final[dict[str, dict[str, Any]]] = {
             [213, 162, 242], [213, 162, 242], [213, 162, 242], [213, 162, 242],
             [213, 162, 242], [213, 162, 242],
         ],
-        "device_types": [MODEL_T1M_20_SEGMENT, MODEL_T1M_26_SEGMENT, MODEL_T1_STRIP],
+        "device_types": [MODEL_T1M_20_SEGMENT, MODEL_T1M_26_SEGMENT, MODEL_T1_STRIP, MODEL_T2_STRIP],
     },
     PRESET_SEGMENT_9: {
         "name": "Preset 9",
@@ -621,7 +621,7 @@ SEGMENT_PATTERN_PRESETS: Final[dict[str, dict[str, Any]]] = {
             [193, 192, 235], [193, 192, 235], [193, 192, 235], [193, 192, 235],
             [193, 192, 235], [193, 192, 235],
         ],
-        "device_types": [MODEL_T1M_20_SEGMENT, MODEL_T1M_26_SEGMENT, MODEL_T1_STRIP],
+        "device_types": [MODEL_T1M_20_SEGMENT, MODEL_T1M_26_SEGMENT, MODEL_T1_STRIP, MODEL_T2_STRIP],
     },
     PRESET_SEGMENT_10: {
         "name": "Preset 10",
@@ -635,7 +635,7 @@ SEGMENT_PATTERN_PRESETS: Final[dict[str, dict[str, Any]]] = {
             [255, 215, 140], [255, 215, 140], [255, 215, 140], [255, 215, 140],
             [255, 215, 140], [255, 215, 140],
         ],
-        "device_types": [MODEL_T1M_20_SEGMENT, MODEL_T1M_26_SEGMENT, MODEL_T1_STRIP],
+        "device_types": [MODEL_T1M_20_SEGMENT, MODEL_T1M_26_SEGMENT, MODEL_T1_STRIP, MODEL_T2_STRIP],
     },
     PRESET_SEGMENT_11: {
         "name": "Preset 11",
@@ -649,7 +649,7 @@ SEGMENT_PATTERN_PRESETS: Final[dict[str, dict[str, Any]]] = {
             [255, 141, 3], [185, 233, 254], [185, 233, 254], [185, 233, 254],
             [185, 233, 254], [185, 233, 254],
         ],
-        "device_types": [MODEL_T1M_20_SEGMENT, MODEL_T1M_26_SEGMENT, MODEL_T1_STRIP],
+        "device_types": [MODEL_T1M_20_SEGMENT, MODEL_T1M_26_SEGMENT, MODEL_T1_STRIP, MODEL_T2_STRIP],
     },
     PRESET_SEGMENT_12: {
         "name": "Preset 12",
@@ -663,7 +663,7 @@ SEGMENT_PATTERN_PRESETS: Final[dict[str, dict[str, Any]]] = {
             [224, 34, 51], [255, 199, 208], [255, 199, 208], [255, 199, 208],
             [255, 199, 208], [255, 199, 208],
         ],
-        "device_types": [MODEL_T1M_20_SEGMENT, MODEL_T1M_26_SEGMENT, MODEL_T1_STRIP],
+        "device_types": [MODEL_T1M_20_SEGMENT, MODEL_T1M_26_SEGMENT, MODEL_T1_STRIP, MODEL_T2_STRIP],
     },
 }
 

@@ -67,7 +67,7 @@ export function resolveFavorites(
       case 'segment_pattern': {
         const builtin = presets.segment_patterns?.find(p => p.id === ref.id);
         preset = builtin || null;
-        if (builtin?.device_types?.includes(T2_STRIP_MODEL_ID)) deviceType = 't2_strip';
+        if (builtin?.device_types?.length === 1 && builtin.device_types[0] === T2_STRIP_MODEL_ID) deviceType = 't2_strip';
         if (!preset) {
           const userPreset = userPresets.segment_pattern_presets?.find(p => p.id === ref.id);
           if (userPreset) {
