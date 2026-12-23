@@ -147,6 +147,7 @@ export class AqaraPanel extends LitElement {
   @state() private _runningOperations: RunningOperation[] = [];
   private _patternPreviewEntities: string[] = [];
   private _effectPreviewEntities: string[] = [];
+  @state() private _t2StripActionPending = false;
   @state() private _musicSyncEnabled = false;
   @state() private _musicSyncSensitivity = 'low';
   @state() private _musicSyncEffect = 'random';
@@ -2440,6 +2441,7 @@ export class AqaraPanel extends LitElement {
     const filtered = this._filterPresets();
     const hasSelection = this._prefs.state.selectedEntities.length > 0;
     const hasTarget = hasAnyTarget(this._prefs.state.selectedTarget);
+    const t2Strips = this._getSelectedT2Strips();
 
     const targetSectionId = 'target_controls';
     const isTargetExpanded = !this._prefs.state.collapsed[targetSectionId];
@@ -2599,6 +2601,8 @@ export class AqaraPanel extends LitElement {
             : ''}
         </div>
       </ha-expansion-panel>
+
+      ${t2Strips.length ? this._renderT2StripControls(t2Strips) : nothing}
 
       ${hasSelection || this._runningOperations.length > 0
         ? html`
@@ -3050,7 +3054,6 @@ export class AqaraPanel extends LitElement {
         : ''}
 
       ${filtered.hasT1Strip && !this._hasIncompatibleLights ? this._renderMusicSyncSection() : ''}
-      ${filtered.hasT2Strip && !this._hasIncompatibleLights ? this._renderT2StripMusicSync() : ''}
 
       ${filtered.showSegmentPatterns && !this._hasIncompatibleLights
         ? html`
@@ -4465,32 +4468,100 @@ export class AqaraPanel extends LitElement {
     `;
   }
 
-  private _renderT2StripMusicSync() {
-    const entities = this._prefs.state.selectedEntities.filter(id => this._getEntityDeviceType(id) === 't2_strip');
-    const enabled = entities.some(id =>
-      this._runningOperations.some(op => op.type === 'music_sync' && op.entity_id === id));
-    const toggle = async (event: Event) => {
-      try {
-        await this.hass.callService('aqara_advanced_lighting', 'set_music_sync', {
-          entity_id: entities,
-          enabled: (event.target as HTMLInputElement).checked,
-          audio_effect: 'running',
-        });
-        await this._loadRunningOperations();
-      } catch (err) {
-        (event.target as HTMLInputElement).checked = enabled;
-        this._showToast(err instanceof Error ? err.message : this._localize('music_sync.t2_strip_failed'));
+  private _getSelectedT2Strips(): string[] {
+    const seen = new Set<string>();
+    const strips: string[] = [];
+    const visit = (id: string) => {
+      if (seen.has(id)) return;
+      seen.add(id);
+      const members = this.hass.states[id]?.attributes.entity_id;
+      if (Array.isArray(members)) {
+        for (const member of members) if (typeof member === 'string') visit(member);
+      } else if (this._supportedEntities.get(id)?.device_type === 't2_strip') {
+        strips.push(id);
       }
     };
+    for (const id of this._prefs.state.selectedEntities) visit(id);
+    return strips;
+  }
+
+  private async _runT2StripAction(
+    action: string, entities: string[], data: Record<string, unknown>,
+  ): Promise<void> {
+    if (this._t2StripActionPending || !entities.length) return;
+    this._t2StripActionPending = true;
+    try {
+      if (action === 'set_dynamic_effect' || action === 'set_segment_pattern') {
+        const synced = entities.filter(id => this._runningOperations.some(
+          op => op.type === 'music_sync' && op.entity_id === id,
+        ));
+        if (synced.length) {
+          await this.hass.callService('aqara_advanced_lighting', 'set_music_sync', {
+            entity_id: synced,
+            enabled: false,
+          });
+        }
+      }
+      await this.hass.callService('aqara_advanced_lighting', action, { entity_id: entities, ...data });
+    } catch (err) {
+      const message = err as { message?: string };
+      this._showToast(message?.message || this._localize('t2_strip_controls.action_failed'));
+    } finally {
+      await this._loadRunningOperations();
+      this._t2StripActionPending = false;
+    }
+  }
+
+  private _renderT2StripControls(entities: string[]) {
+    const active = this._runningOperations.filter(op => op.entity_id && entities.includes(op.entity_id));
+    const music = active.some(op => op.type === 'music_sync');
+    const effects = entities.filter(id => active.some(op => op.type === 'effect' && op.entity_id === id));
+    const preview = {
+      turn_on: true,
+      ...(this._prefs.state.useCustomBrightness ? { brightness: this._prefs.state.brightness } : {}),
+    };
+    const sectionId = 't2_strip_controls';
     return html`
-      <ha-card>
-        <div class="section-content music-sync-content">
-          <label class="toggle-label">
-            <ha-switch .checked=${enabled} @change=${toggle}></ha-switch>
-            <span class="control-label">${this._localize('music_sync.t2_strip_label')}</span>
-          </label>
+      <ha-expansion-panel
+        outlined
+        .expanded=${!this._prefs.state.collapsed[sectionId]}
+        @expanded-changed=${(e: CustomEvent) => this._handleExpansionChange(sectionId, e)}
+      >
+        <div slot="header" class="section-header">
+          <div class="section-title">${this._localize('t2_strip_controls.title')}</div>
         </div>
-      </ha-card>
+        <div class="section-content controls-content">
+          <div class="control-row">
+            <span class="control-label">${this._localize('music_sync.enabled_label')}</span>
+            <ha-button
+              .disabled=${this._t2StripActionPending}
+              @click=${() => this._runT2StripAction('set_music_sync', entities, { enabled: !music, audio_effect: 'running' })}
+            >${this._localize(music ? 't2_strip_controls.stop_music' : 't2_strip_controls.start_music')}</ha-button>
+          </div>
+          <div class="control-row">
+            <span class="control-label">${this._localize('t2_strip_controls.previews')}</span>
+            <ha-button
+              .disabled=${this._t2StripActionPending}
+              @click=${() => this._runT2StripAction('set_dynamic_effect', entities, {
+                ...preview, effect: 'breathing', speed: 30, color_1: [255, 0, 0], color_2: [0, 0, 255],
+              })}
+            >${this._localize('t2_strip_controls.breathing')}</ha-button>
+            <ha-button
+              .disabled=${this._t2StripActionPending}
+              @click=${() => this._runT2StripAction('set_segment_pattern', entities, {
+                ...preview, turn_off_unspecified: true, segment_colors: [
+                  { segment: 'first-half', color: { r: 255, g: 0, b: 0 } },
+                  { segment: 'second-half', color: { r: 0, g: 0, b: 255 } },
+                ],
+              })}
+            >${this._localize('t2_strip_controls.red_blue')}</ha-button>
+            <ha-button
+              .disabled=${this._t2StripActionPending || !effects.length}
+              @click=${() => this._runT2StripAction('stop_effect', effects, { restore_state: true })}
+            >${this._localize('t2_strip_controls.stop_preview')}</ha-button>
+          </div>
+        </div>
+      </ha-expansion-panel>
     `;
   }
 

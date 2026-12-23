@@ -408,9 +408,17 @@
     "clear": "Clear",
     "swatch_label": "Color"
   },
+  "t2_strip_controls": {
+    "title": "T2 Strip controls",
+    "start_music": "Start Running",
+    "stop_music": "Stop music sync",
+    "previews": "Previews",
+    "breathing": "Breathing",
+    "red_blue": "Red and blue zones",
+    "stop_preview": "Stop preview",
+    "action_failed": "Could not apply the T2 Strip control."
+  },
   "music_sync": {
-    "t2_strip_label": "T2 Strip music sync · Running",
-    "t2_strip_failed": "Could not change T2 Strip music sync.",
     "title": "Music Sync",
     "subtitle": "T1 Strip audio-reactive mode",
     "enabled_label": "Music sync",

@@ -24,6 +24,7 @@ from ..const import (
 )
 from ._helpers import (
     _aqara_entity_filter,
+    _ensure_light_on,
     _get_context_and_record,
     _get_instance_components_for_entity,
     _resolve_target_entity_ids,
@@ -112,10 +113,26 @@ async def handle_set_music_sync(hass: HomeAssistant, call: ServiceCall) -> None:
                     _LOGGER.exception("Failed to stop effect on %s", entity_id)
                 entity_state_manager.mark_effect_inactive(entity_id)
 
-            # Send music sync command to device
-            await entity_backend.async_send_music_sync(
-                entity_id, True, sensitivity, device_effect
-            )
+            # The T2 microphone can be enabled while its LEDs are off.
+            is_t2_strip = aqara_device.model_id == MODEL_T2_STRIP
+            try:
+                if is_t2_strip:
+                    await _ensure_light_on(hass, entity_id, True)
+                await entity_backend.async_send_music_sync(
+                    entity_id, True, sensitivity, device_effect
+                )
+            except Exception:
+                if is_t2_strip and not has_existing_state:
+                    try:
+                        await entity_state_manager.async_restore_entity_state(
+                            entity_id,
+                            blocking=True,
+                            context=_get_context_and_record(hass, entity_id),
+                        )
+                        entity_state_manager.clear_state(entity_id)
+                    except Exception:
+                        _LOGGER.exception("Failed to restore %s after music sync failed", entity_id)
+                raise
 
             # Track active music sync
             active_music_sync = instance_data.setdefault(DATA_ACTIVE_MUSIC_SYNC, {})

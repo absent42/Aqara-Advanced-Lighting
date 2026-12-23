@@ -20,7 +20,7 @@ With the branch installed in a test instance, target the strip in **Developer To
 - **Stop effect** (`aqara_advanced_lighting.stop_effect`). Stops the preview and can restore the previous light state.
 - **Set music sync** (`aqara_advanced_lighting.set_music_sync`). Set `enabled: true` and `audio_effect: running`. Use `enabled: false` to stop it.
 
-An animation preview supports up to eight non-black palette colors. A segment preview replaces the whole layout. To submit a partial pattern, enable `turn_off_unspecified` so the remaining zones are explicitly switched off. Patterns with too many distinct color runs to fit one Zigbee frame return an error. The tested music pattern uses the device's default sensitivity. The panel also supports T2 pattern editing, breathing effects, and the Running music-sync toggle. Segment sequences and ZHA support are pending.
+An animation preview supports up to eight non-black palette colors. A segment preview replaces the whole layout. To submit a partial pattern, enable `turn_off_unspecified` so the remaining zones are explicitly switched off. Patterns with too many distinct color runs to fit one Zigbee frame return an error. The tested music pattern uses the device's default sensitivity. Select the strip in the panel’s Activate tab to run music sync, preview the breathing effect or fixed red and blue zones, and stop previews. The pattern and effect editors also support T2 presets. Segment sequences and ZHA support are pending.
 
 ## Hardware results
 

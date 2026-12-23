@@ -1094,6 +1094,13 @@ async def test_t2_strip_actions_wait_for_converter_reply(
     assert entry.runtime_data.entity_to_z2m_map[light.entity_id] == "device_0"
 
     requests = []
+    power_requests = []
+
+    async def turn_on(call):
+        power_requests.append(call.data["entity_id"])
+        hass.states.async_set(light.entity_id, "on")
+
+    hass.services.async_register("light", "turn_on", turn_on)
     unsubscribe = MagicMock()
     reject_operation = None
 
@@ -1135,7 +1142,9 @@ async def test_t2_strip_actions_wait_for_converter_reply(
             {"segment": "10-18", "color": {"r": 0, "g": 0, "b": 255}},
         ])
         await call("stop_effect", restore_state=False)
+        hass.states.async_set(light.entity_id, "off")
         await call("set_music_sync", enabled=True, audio_effect="running")
+        assert power_requests == [light.entity_id]
         await call("set_music_sync", enabled=False)
         reject_operation = "effect"
         with pytest.raises(HomeAssistantError, match="device rejected the preview"):
