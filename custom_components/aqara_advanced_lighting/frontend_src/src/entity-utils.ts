@@ -150,3 +150,5 @@ export function makeTargetPickerFilters(
     deviceFilter: (device) => devices.has(device.id),
   };
 }
+
+export const T2_STRIP_MODEL_ID = "lumi.models.4447_6212";

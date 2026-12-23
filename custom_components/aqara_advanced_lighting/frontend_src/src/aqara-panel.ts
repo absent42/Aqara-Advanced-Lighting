@@ -10,7 +10,7 @@ import { localize } from './editor-constants';
 import { PreferencesController } from './preferences-controller';
 import './running-operations';
 import './config-tab';
-import { getEntityFriendlyName, getEntityIcon, getEntityState, getEntityColor, hasRGBColorMode, hasCCTColorMode, getEntityDeviceType, makeTargetPickerFilters, type TargetPickerFilters } from './entity-utils';
+import { T2_STRIP_MODEL_ID, getEntityFriendlyName, getEntityIcon, getEntityState, getEntityColor, hasRGBColorMode, hasCCTColorMode, getEntityDeviceType, makeTargetPickerFilters, type TargetPickerFilters } from './entity-utils';
 import type { TargetResolverState, ResolveReason } from './target-resolver';
 import { TargetBinding, selectionEffects } from './target-binding';
 import { defaultFavoriteName, directEntityIds, hasAnyTarget, normalizeTarget, singleNamedTarget, targetServiceFields } from './light-target';
@@ -145,6 +145,11 @@ export class AqaraPanel extends LitElement {
   @state() private _isSelectMode = false;
   @state() private _selectedPresetIds: Set<string> = new Set();
   @state() private _runningOperations: RunningOperation[] = [];
+  private _patternPreviewEntities: string[] = [];
+  private _effectPreviewEntities: string[] = [];
+  private _segmentSequencePreviewEntities: string[] = [];
+  @state() private _t2MusicPending = false;
+  @state() private _t2MusicEffect = 'running';
   @state() private _musicSyncEnabled = false;
   @state() private _musicSyncSensitivity = 'low';
   @state() private _musicSyncEffect = 'random';
@@ -283,7 +288,7 @@ export class AqaraPanel extends LitElement {
     const valid = this._prefs.state.favoritePresets.filter(ref => {
       switch (ref.type) {
         case 'effect': {
-          for (const key of ['t2_bulb', 't1m', 't1_strip'] as const) {
+          for (const key of ['t2_bulb', 't1m', 't1_strip', 't2_strip'] as const) {
             if (this._presets?.dynamic_effects?.[key]?.some(p => p.id === ref.id)) return true;
           }
           return this._userPresets?.effect_presets?.some(p => p.id === ref.id) ?? false;
@@ -695,6 +700,7 @@ export class AqaraPanel extends LitElement {
   private _syncMusicSyncState(): void {
     const activeMusicSync = this._runningOperations.find(
       op => op.type === 'music_sync' && op.entity_id && this._prefs.state.selectedEntities.includes(op.entity_id)
+        && this._getEntityDeviceType(op.entity_id) === 't1_strip'
     );
 
     if (activeMusicSync) {
@@ -748,7 +754,7 @@ export class AqaraPanel extends LitElement {
     for (const entityId of this._prefs.state.selectedEntities) {
       const info = this._supportedEntities.get(entityId);
       if (!info?.ieee_address) continue;
-      if (info.device_type !== 't1m' && info.device_type !== 't1_strip') continue;
+      if (!['t1m', 't1_strip', 't2_strip'].includes(info.device_type)) continue;
       if (devices.has(info.ieee_address)) continue;
       // T1 Strip has segment_count=0 in backend (variable based on length)
       // so use the dynamic calculation for strips
@@ -929,7 +935,7 @@ export class AqaraPanel extends LitElement {
   // Device type keys for My Presets sub-categories
   // Order defines display order of sub-categories
   private static readonly PRESET_DEVICE_TYPES: string[] = [
-    't2_bulb', 't1', 't1m', 't1_strip',
+    't2_bulb', 't1', 't1m', 't1_strip', 't2_strip',
   ];
 
   /**
@@ -1261,6 +1267,8 @@ export class AqaraPanel extends LitElement {
     }
 
     const deviceTypes = new Set<string>();
+    if (this._getStripEntities('t2_strip').length) deviceTypes.add('t2_strip');
+    if (this._getStripEntities('t1_strip').length) deviceTypes.add('t1_strip');
     let hasIncompatible = false;
     const direct = new Set(directEntityIds(this._prefs.state.selectedTarget));
 
@@ -1279,6 +1287,23 @@ export class AqaraPanel extends LitElement {
     this._hasIncompatibleLights = hasIncompatible
       && !deviceTypes.has('generic_rgb') && !deviceTypes.has('generic_cct');
     return Array.from(deviceTypes);
+  }
+
+  private _getT2StripSegmentCount(): number {
+    const selected = new Set(this._prefs.state.selectedEntities);
+    const counts: number[] = [];
+    const selectedCounts: number[] = [];
+    let hasSelectedStrip = false;
+    for (const [entityId, info] of this._supportedEntities) {
+      if (info.device_type !== 't2_strip' || info.is_group) continue;
+      if (selected.has(entityId)) {
+        hasSelectedStrip = true;
+        if (info.segment_count) selectedCounts.push(info.segment_count);
+      }
+      if (info.segment_count) counts.push(info.segment_count);
+    }
+    const usableCounts = hasSelectedStrip ? selectedCounts : counts;
+    return usableCounts.length ? Math.min(...usableCounts) : 0;
   }
 
   private _getT1StripSegmentCount(): number {
@@ -1342,17 +1367,15 @@ export class AqaraPanel extends LitElement {
 
     switch (editorType) {
       case 'effect':
-        // Effect editor supports t2_bulb, t1, t1m, t1_strip
         compatibleType = deviceTypes.find(
-          (dt) => dt === 't2_bulb' || dt === 't1m' || dt === 't1_strip' || dt === 't1'
+          (dt) => dt === 't1' || getCapabilityFlags([dt]).showDynamicEffects
         ) ?? null;
         break;
 
       case 'pattern':
       case 'segment':
-        // Pattern and segment editors only support T1 variants
         compatibleType = deviceTypes.find(
-          (dt) => dt === 't1m' || dt === 't1_strip' || dt === 't1'
+          (dt) => dt === 't1' || getCapabilityFlags([dt]).showSegmentPatterns
         ) ?? null;
         break;
 
@@ -1376,7 +1399,7 @@ export class AqaraPanel extends LitElement {
     for (const entityId of this._prefs.state.selectedEntities) {
       const info = this._supportedEntities.get(entityId);
       if (!info?.ieee_address) continue;
-      if (info.device_type !== 't1m' && info.device_type !== 't1_strip') continue;
+      if (!['t1m', 't1_strip', 't2_strip'].includes(info.device_type)) continue;
 
       // T1 Strip has segment_count=0 in backend (variable based on length)
       const maxSegments = info.device_type === 't1_strip'
@@ -1442,7 +1465,7 @@ export class AqaraPanel extends LitElement {
     return this._prefs.state.selectedEntities.filter(entityId => {
       if (!this._supportedEntities.has(entityId)) return false;
       const dt = this._getEntityDeviceType(entityId);
-      return dt === 't2_bulb' || dt === 't1m' || dt === 't1_strip';
+      return dt !== null && getCapabilityFlags([dt]).showDynamicEffects;
     });
   }
 
@@ -1451,7 +1474,7 @@ export class AqaraPanel extends LitElement {
     return this._prefs.state.selectedEntities.filter(entityId => {
       if (!this._supportedEntities.has(entityId)) return false;
       const dt = this._getEntityDeviceType(entityId);
-      return dt === 't1m' || dt === 't1_strip';
+      return dt !== null && getCapabilityFlags([dt]).showSegmentPatterns;
     });
   }
 
@@ -1470,13 +1493,20 @@ export class AqaraPanel extends LitElement {
     });
   }
 
-  private _getSegmentsCompatibleEntities(): string[] {
+  private _getSegmentsCompatibleEntities(deviceType?: string): string[] {
     if (!this.hass) return [];
-    return this._prefs.state.selectedEntities.filter(entityId => {
-      if (!this._supportedEntities.has(entityId)) return false;
-      const dt = this._getEntityDeviceType(entityId);
-      return dt === 't1m' || dt === 't1_strip';
+    const type = deviceType === 't1' ? 't1m' : deviceType;
+    return this._getSelectedLights().filter(id => {
+      const dt = this._getEntityDeviceType(id);
+      return dt !== null && getCapabilityFlags([dt]).showSegmentSequences && (!type || dt === type);
     });
+  }
+
+  private _sequencePresetSupportsDevice(preset: SegmentSequencePreset, entityId: string): boolean {
+    if (preset.device_types?.length) {
+      return preset.device_types.includes(this._supportedEntities.get(entityId)?.model_id || '');
+    }
+    return this._getEntityDeviceType(entityId) !== 't2_strip';
   }
 
   private _filterPresets(): FilteredPresets {
@@ -1805,8 +1835,12 @@ export class AqaraPanel extends LitElement {
   private async _activateDynamicEffect(preset: DynamicEffectPreset): Promise<void> {
     if (!hasAnyTarget(this._prefs.state.selectedTarget)) return;
 
+    const entities = this._getSelectedLights().filter(id =>
+      preset.device_types?.includes(this._supportedEntities.get(id)?.model_id || ''),
+    );
+    if (preset.device_types?.length && !entities.length) return;
     const serviceData: Record<string, unknown> = {
-      ...targetServiceFields(this._prefs.state.selectedTarget),
+      ...(preset.device_types?.length ? { entity_id: entities } : targetServiceFields(this._prefs.state.selectedTarget)),
       preset: preset.id,
       turn_on: true,
       sync: true,
@@ -1818,7 +1852,7 @@ export class AqaraPanel extends LitElement {
     }
 
     // Effect audio override
-    if (this._prefs.state.useEffectAudioReactive) {
+    if (!preset.device_types?.includes(T2_STRIP_MODEL_ID) && this._prefs.state.useEffectAudioReactive) {
       if (this._prefs.state.audioOverrideEntity) {
         serviceData.audio_entity = this._prefs.state.audioOverrideEntity;
         serviceData.audio_sensitivity = preset.audio_sensitivity ?? this._prefs.state.effectAudioOverrideSensitivity;
@@ -1844,11 +1878,16 @@ export class AqaraPanel extends LitElement {
     await this._loadRunningOperations();
   }
 
-  private async _activateSegmentPattern(preset: SegmentPatternPreset): Promise<void> {
+  private async _activateSegmentPattern(preset: SegmentPatternPreset, deviceType?: string): Promise<void> {
     if (!hasAnyTarget(this._prefs.state.selectedTarget)) return;
 
+    const entities = this._getSelectedLights().filter(id =>
+      (!deviceType || this._getEntityDeviceType(id) === deviceType) &&
+      (!preset.device_types?.length || preset.device_types.includes(this._supportedEntities.get(id)?.model_id || '')),
+    );
+    if ((deviceType || preset.device_types?.length) && !entities.length) return;
     const serviceData: Record<string, unknown> = {
-      ...targetServiceFields(this._prefs.state.selectedTarget),
+      ...((deviceType || preset.device_types?.length) ? { entity_id: entities } : targetServiceFields(this._prefs.state.selectedTarget)),
       preset: preset.id,
       turn_on: true,
       sync: true,
@@ -1876,11 +1915,15 @@ export class AqaraPanel extends LitElement {
     await this._loadRunningOperations();
   }
 
-  private async _activateSegmentSequence(preset: SegmentSequencePreset): Promise<void> {
+  private async _activateSegmentSequence(preset: SegmentSequencePreset, deviceType?: string): Promise<void> {
     if (!hasAnyTarget(this._prefs.state.selectedTarget)) return;
 
+    const entities = this._getSegmentsCompatibleEntities(deviceType).filter(
+      id => this._sequencePresetSupportsDevice(preset, id),
+    );
+    if (!entities.length) return;
     const serviceData: Record<string, unknown> = {
-      ...targetServiceFields(this._prefs.state.selectedTarget),
+      entity_id: entities,
       preset: preset.id,
       turn_on: true,
       sync: true,
@@ -2021,8 +2064,12 @@ export class AqaraPanel extends LitElement {
   private async _activateUserEffectPreset(preset: UserEffectPreset): Promise<void> {
     if (!hasAnyTarget(this._prefs.state.selectedTarget)) return;
 
+    const isT2Strip = preset.device_type === 't2_strip';
+    const type = preset.device_type === 't1' ? 't1m' : preset.device_type;
+    const entities = this._getSelectedLights().filter(id => this._getEntityDeviceType(id) === type);
+    if (type && !entities.length) return;
     const serviceData: Record<string, unknown> = {
-      ...targetServiceFields(this._prefs.state.selectedTarget),
+      ...(type ? { entity_id: entities } : targetServiceFields(this._prefs.state.selectedTarget)),
       effect: preset.effect,
       speed: preset.effect_speed,
       preset: preset.name,
@@ -2048,7 +2095,7 @@ export class AqaraPanel extends LitElement {
     }
 
     // Effect audio override takes precedence, but merge with preset's audio config
-    if (this._prefs.state.useEffectAudioReactive) {
+    if (!isT2Strip && this._prefs.state.useEffectAudioReactive) {
       if (this._prefs.state.audioOverrideEntity) {
         const ac = preset.audio_config;
         serviceData.audio_entity = this._prefs.state.audioOverrideEntity;
@@ -2062,7 +2109,7 @@ export class AqaraPanel extends LitElement {
       } else {
         console.warn('Effect audio reactive override is enabled but no audio sensor entity is configured');
       }
-    } else if (preset.audio_config?.audio_entity) {
+    } else if (!isT2Strip && preset.audio_config?.audio_entity) {
       // Fall back to preset's saved audio config (only when override is OFF)
       const ac = preset.audio_config;
       const fallbackEntity = ac.audio_entity || this._prefs.state.audioOverrideEntity;
@@ -2103,8 +2150,11 @@ export class AqaraPanel extends LitElement {
       return;
     }
 
+    const type = preset.device_type === 't1' ? 't1m' : preset.device_type;
+    const entities = this._getSelectedLights().filter(id => this._getEntityDeviceType(id) === type);
+    if (type && !entities.length) return;
     const serviceData: Record<string, unknown> = {
-      ...targetServiceFields(this._prefs.state.selectedTarget),
+      ...(type ? { entity_id: entities } : targetServiceFields(this._prefs.state.selectedTarget)),
       segment_colors,
       preset: preset.name,
       turn_on: true,
@@ -2171,8 +2221,10 @@ export class AqaraPanel extends LitElement {
   private async _activateUserSegmentSequencePreset(preset: UserSegmentSequencePreset): Promise<void> {
     if (!hasAnyTarget(this._prefs.state.selectedTarget)) return;
 
+    const entities = this._getSegmentsCompatibleEntities(preset.device_type);
+    if (!entities.length) return;
     const serviceData: Record<string, unknown> = {
-      ...targetServiceFields(this._prefs.state.selectedTarget),
+      entity_id: entities,
       preset: preset.name,
       loop_mode: preset.loop_mode,
       end_behavior: preset.end_behavior,
@@ -2409,6 +2461,8 @@ export class AqaraPanel extends LitElement {
 
   private _renderActivateTab() {
     const filtered = this._filterPresets();
+    const t2Effects = this._presets?.dynamic_effects.t2_strip || [];
+    const patterns = this._presets?.segment_patterns || [];
     const hasSelection = this._prefs.state.selectedEntities.length > 0;
     const hasTarget = hasAnyTarget(this._prefs.state.selectedTarget);
 
@@ -3014,37 +3068,38 @@ export class AqaraPanel extends LitElement {
             ${filtered.hasT1Strip && (filtered.t1StripPresets.length > 0 || this._getUserEffectPresetsForDeviceType('t1_strip').length > 0)
               ? this._renderDynamicEffectsSection(this._localize('devices.t1_strip'), filtered.t1StripPresets, 't1_strip')
               : ''}
+            ${filtered.hasT2Strip && (t2Effects.length > 0 || this._getUserEffectPresetsForDeviceType('t2_strip').length > 0)
+              ? this._renderDynamicEffectsSection(this._localize('devices.t2_strip'), t2Effects, 't2_strip')
+              : ''}
           `
         : ''}
 
-      ${filtered.showMusicSync && !this._hasIncompatibleLights
-        ? this._renderMusicSyncSection()
-        : ''}
+      ${filtered.hasT1Strip && !this._hasIncompatibleLights ? this._renderMusicSyncSection('t1_strip') : ''}
+      ${filtered.hasT2Strip ? this._renderMusicSyncSection('t2_strip') : ''}
 
       ${filtered.showSegmentPatterns && !this._hasIncompatibleLights
-        ? html`
-            ${filtered.hasT1M && ((this._presets?.segment_patterns?.length ?? 0) > 0 || this._getUserPatternPresetsForDeviceType('t1m').length > 0)
-              ? this._renderSegmentPatternsSection(this._localize('devices.t1m'), this._presets?.segment_patterns || [], 't1m')
-              : ''}
-            ${filtered.hasT1Strip && ((this._presets?.segment_patterns?.length ?? 0) > 0 || this._getUserPatternPresetsForDeviceType('t1_strip').length > 0)
-              ? this._renderSegmentPatternsSection(this._localize('devices.t1_strip'), this._presets?.segment_patterns || [], 't1_strip')
-              : ''}
-          `
+        ? ['t1m', 't1_strip', 't2_strip'].map(type => {
+            const enabled = type === 't1m' ? filtered.hasT1M : type === 't1_strip' ? filtered.hasT1Strip : filtered.hasT2Strip;
+            if (!enabled) return nothing;
+            const compatiblePatterns = patterns.filter(preset => this._patternSupportsDevice(preset, type));
+            if (!compatiblePatterns.length && !this._getUserPatternPresetsForDeviceType(type).length) return nothing;
+            return this._renderSegmentPatternsSection(this._localize(`devices.${type}`), compatiblePatterns, type);
+          })
         : ''}
-
       ${filtered.showCCTSequences && ((this._presets?.cct_sequences?.length ?? 0) > 0 || this._getFilteredUserCCTSequencePresets().length > 0) && !this._hasIncompatibleLights
         ? this._renderCCTSequencesSection()
         : ''}
 
       ${filtered.showSegmentSequences && !this._hasIncompatibleLights
-        ? html`
-            ${filtered.hasT1M && ((this._presets?.segment_sequences?.length ?? 0) > 0 || this._getUserSegmentSequencePresetsForDeviceType('t1m').length > 0)
-              ? this._renderSegmentSequencesSection(this._localize('devices.t1m'), this._presets?.segment_sequences || [], 't1m')
-              : ''}
-            ${filtered.hasT1Strip && ((this._presets?.segment_sequences?.length ?? 0) > 0 || this._getUserSegmentSequencePresetsForDeviceType('t1_strip').length > 0)
-              ? this._renderSegmentSequencesSection(this._localize('devices.t1_strip'), this._presets?.segment_sequences || [], 't1_strip')
-              : ''}
-          `
+        ? ['t1m', 't1_strip', 't2_strip'].map(type => {
+            const entities = this._getSegmentsCompatibleEntities(type);
+            if (!entities.length) return nothing;
+            const presets = (this._presets?.segment_sequences || []).filter(
+              preset => entities.some(id => this._sequencePresetSupportsDevice(preset, id)),
+            );
+            if (!presets.length && !this._getUserSegmentSequencePresetsForDeviceType(type).length) return nothing;
+            return this._renderSegmentSequencesSection(this._localize(`devices.${type}`), presets, type);
+          })
         : ''}
     `;
   }
@@ -3148,7 +3203,10 @@ export class AqaraPanel extends LitElement {
   }
 
   private async _handleEffectPreview(e: CustomEvent): Promise<void> {
-    const compatibleEntities = this._getEffectsCompatibleEntities();
+    const isT2Strip = e.detail.device_type === 't2_strip';
+    const compatibleEntities = this._getEffectsCompatibleEntities().filter(
+      id => (this._getEntityDeviceType(id) === 't2_strip') === isT2Strip
+    );
     if (!compatibleEntities.length) {
       console.warn('No compatible entities selected for effect preview');
       return;
@@ -3201,17 +3259,19 @@ export class AqaraPanel extends LitElement {
     }
 
     await this.hass.callService('aqara_advanced_lighting', 'set_dynamic_effect', serviceData);
+    this._effectPreviewEntities = compatibleEntities;
     this._effectPreviewActive = true;
   }
 
   private async _handleEffectStopPreview(): Promise<void> {
-    const compatibleEntities = this._getEffectsCompatibleEntities();
+    const compatibleEntities = this._effectPreviewEntities;
     if (!compatibleEntities.length) return;
 
     await this.hass.callService('aqara_advanced_lighting', 'stop_effect', {
       entity_id: compatibleEntities,
       restore_state: true,
     });
+    this._effectPreviewEntities = [];
     this._effectPreviewActive = false;
   }
 
@@ -3240,6 +3300,7 @@ export class AqaraPanel extends LitElement {
           .hasSelectedEntities=${hasSelection}
           .isCompatible=${isCompatible}
           .stripSegmentCount=${this._getT1StripSegmentCount()}
+          .t2StripSegmentCount=${this._getT2StripSegmentCount()}
           .deviceContext=${this._getDeviceContextForEditor('pattern')}
           .colorHistory=${this._prefs.state.colorHistory}
           .previewActive=${this._patternPreviewActive}
@@ -3265,7 +3326,10 @@ export class AqaraPanel extends LitElement {
   }
 
   private async _handlePatternPreview(e: CustomEvent): Promise<void> {
-    const compatibleEntities = this._getPatternsCompatibleEntities();
+    const isT2Strip = e.detail.device_type === 't2_strip';
+    const compatibleEntities = this._getPatternsCompatibleEntities().filter(
+      id => (this._getEntityDeviceType(id) === 't2_strip') === isT2Strip
+    );
     if (!compatibleEntities.length) {
       console.warn('No compatible entities selected for pattern preview');
       return;
@@ -3288,23 +3352,25 @@ export class AqaraPanel extends LitElement {
         entity_id: compatibleEntities,
         segment_colors,
         turn_on: true,
-        turn_off_unspecified: data.turn_off_unspecified ?? true,
+        turn_off_unspecified: isT2Strip || (data.turn_off_unspecified ?? true),
         sync: true,
       });
+      this._patternPreviewEntities = compatibleEntities;
       this._patternPreviewActive = true;
     } catch (err) {
-      console.error('Pattern preview service call failed:', err);
+      this._showToast(err instanceof Error ? err.message : this._localize('editors.pattern_preview_failed'));
     }
   }
 
   private async _handlePatternStopPreview(): Promise<void> {
-    const compatibleEntities = this._getPatternsCompatibleEntities();
+    const compatibleEntities = this._patternPreviewEntities;
     if (!compatibleEntities.length) return;
 
     await this.hass.callService('aqara_advanced_lighting', 'stop_effect', {
       entity_id: compatibleEntities,
       restore_state: true,
     });
+    this._patternPreviewEntities = [];
     this._patternPreviewActive = false;
   }
 
@@ -3439,6 +3505,7 @@ export class AqaraPanel extends LitElement {
           .isCompatible=${isCompatible}
           .previewActive=${this._segmentSequencePreviewActive}
           .stripSegmentCount=${this._getT1StripSegmentCount()}
+          .t2StripSegmentCount=${this._getT2StripSegmentCount()}
           .deviceContext=${this._getDeviceContextForEditor('segment')}
           .colorHistory=${this._prefs.state.colorHistory}
           @save=${this._handleSegmentSequenceSave}
@@ -3463,7 +3530,7 @@ export class AqaraPanel extends LitElement {
   }
 
   private async _handleSegmentSequencePreview(e: CustomEvent): Promise<void> {
-    const compatibleEntities = this._getSegmentsCompatibleEntities();
+    const compatibleEntities = this._getSegmentsCompatibleEntities(e.detail.device_type);
     if (!compatibleEntities.length) {
       console.warn('No compatible entities selected for segment sequence preview');
       return;
@@ -3514,17 +3581,19 @@ export class AqaraPanel extends LitElement {
     }
 
     await this.hass.callService('aqara_advanced_lighting', 'start_segment_sequence', serviceData);
+    this._segmentSequencePreviewEntities = compatibleEntities;
     this._segmentSequencePreviewActive = true;
   }
 
   private async _handleSegmentSequenceStopPreview(): Promise<void> {
-    const compatibleEntities = this._getSegmentsCompatibleEntities();
+    const compatibleEntities = this._segmentSequencePreviewEntities;
     if (!compatibleEntities.length) return;
 
     await this.hass.callService('aqara_advanced_lighting', 'stop_segment_sequence', {
       entity_id: compatibleEntities,
       restore_state: true,
     });
+    this._segmentSequencePreviewEntities = [];
     this._segmentSequencePreviewActive = false;
   }
 
@@ -4214,6 +4283,7 @@ export class AqaraPanel extends LitElement {
       case 't1': return 20;
       case 't1m': return 26;
       case 't1_strip': return this._getT1StripSegmentCount();
+      case 't2_strip': return this._getT2StripSegmentCount();
       default: return 26;
     }
   }
@@ -4419,11 +4489,63 @@ export class AqaraPanel extends LitElement {
     `;
   }
 
-  private _renderMusicSyncSection() {
-    const sectionId = 'music_sync';
+  private _getSelectedLights(): string[] {
+    const seen = new Set<string>();
+    const lights: string[] = [];
+    const visit = (id: string) => {
+      if (seen.has(id)) return;
+      seen.add(id);
+      const members = this.hass.states[id]?.attributes.entity_id;
+      if (Array.isArray(members)) {
+        for (const member of members) if (typeof member === 'string') visit(member);
+      } else {
+        lights.push(id);
+      }
+    };
+    for (const id of this._prefs.state.selectedEntities) visit(id);
+    return lights;
+  }
+
+  private _getStripEntities(type: 't1_strip' | 't2_strip'): string[] {
+    return this._getSelectedLights().filter(id => this._getEntityDeviceType(id) === type);
+  }
+
+  private async _setT2Music(entities: string[], enabled: boolean, effect: string): Promise<void> {
+    if (this._t2MusicPending || !entities.length) return;
+    this._t2MusicPending = true;
+    try {
+      await this.hass.callService('aqara_advanced_lighting', 'set_music_sync', {
+        entity_id: entities,
+        enabled,
+        audio_effect: effect,
+      });
+      this._t2MusicEffect = effect;
+    } catch (err) {
+      this._showToast((err as { message?: string })?.message || this._localize('music_sync.change_failed'));
+    } finally {
+      await this._loadRunningOperations();
+      this._t2MusicPending = false;
+    }
+  }
+
+  private _renderMusicSyncSection(type: 't1_strip' | 't2_strip') {
+    const isT2 = type === 't2_strip';
+    const sectionId = isT2 ? 't2_strip_music_sync' : 'music_sync';
+    const entities = this._getStripEntities(type);
+    const operation = isT2 ? this._runningOperations.find(
+      op => op.type === 'music_sync' && op.entity_id && entities.includes(op.entity_id),
+    ) : undefined;
+    const enabled = isT2 ? !!operation : this._musicSyncEnabled;
+    const selectedEffect = isT2 ? (operation?.audio_effect || this._t2MusicEffect) : this._musicSyncEffect;
     const isExpanded = !this._prefs.state.collapsed[sectionId];
 
-    const effects = [
+    const effects = isT2 ? [
+      { id: 't2_default', icon: 'random.svg' },
+      { id: 't2_flash', icon: 'blink.svg' },
+      { id: 'running', icon: 'wave.svg' },
+      { id: 't2_alternating', icon: 'rainbow.svg' },
+      { id: 't2_white_flash', icon: 'blink.svg' },
+    ] : [
       { id: 'random', icon: 'random.svg' },
       { id: 'blink', icon: 'blink.svg' },
       { id: 'rainbow', icon: 'rainbow.svg' },
@@ -4439,7 +4561,7 @@ export class AqaraPanel extends LitElement {
         <div slot="header" class="section-header">
           <div>
             <div class="section-title">${this._localize('sections.music_sync')}</div>
-            <div class="section-subtitle">${this._localize('music_sync.subtitle')}</div>
+            <div class="section-subtitle">${this._localize(isT2 ? 'music_sync.t2_subtitle' : 'music_sync.subtitle')}</div>
           </div>
         </div>
         <div class="section-content music-sync-content">
@@ -4447,14 +4569,17 @@ export class AqaraPanel extends LitElement {
             <div class="music-sync-toggle">
               <label class="toggle-label">
                 <ha-switch
-                  .checked=${this._musicSyncEnabled}
-                  @change=${this._handleMusicSyncToggle}
+                  .checked=${enabled}
+                  .disabled=${isT2 && this._t2MusicPending}
+                  @change=${(e: Event) => isT2
+                    ? this._setT2Music(entities, (e.target as HTMLInputElement).checked, selectedEffect)
+                    : this._handleMusicSyncToggle(e)}
                 ></ha-switch>
                 <span class="control-label">${this._localize('music_sync.enabled_label')}</span>
               </label>
             </div>
 
-            <div class="music-sync-sensitivity-group ${!this._musicSyncEnabled ? 'disabled' : ''}">
+            ${!isT2 ? html`<div class="music-sync-sensitivity-group ${!enabled && !isT2 ? 'disabled' : ''}">
               <span class="control-label">${this._localize('music_sync.sensitivity_label')}</span>
               <div class="music-sync-sensitivity">
                 <ha-button
@@ -4468,20 +4593,27 @@ export class AqaraPanel extends LitElement {
                   .appearance=${this._musicSyncSensitivity === 'high' ? 'filled' : 'outlined'}
                 >${this._localize('music_sync.sensitivity_high')}</ha-button>
               </div>
-            </div>
+            </div>` : nothing}
           </div>
 
-          <div class="music-sync-right ${!this._musicSyncEnabled ? 'disabled' : ''}">
+          <div class="music-sync-right ${!enabled && !isT2 ? 'disabled' : ''}">
             <span class="control-label">${this._localize('music_sync.effect_label')}</span>
             <div class="music-sync-effects">
               ${effects.map(effect => html`
                 <div
-                  class="preset-button ${this._musicSyncEffect === effect.id ? 'music-sync-active' : ''} ${!this._musicSyncEnabled ? 'disabled' : ''}"
+                  class="preset-button ${selectedEffect === effect.id ? 'music-sync-active' : ''} ${!enabled && !isT2 ? 'disabled' : ''}"
                   role="button"
                   tabindex="0"
                   aria-label="${this._localize(`music_sync.effect_${effect.id}`)}"
-                  aria-disabled="${!this._musicSyncEnabled ? 'true' : 'false'}"
-                  @click=${() => this._musicSyncEnabled ? this._handleMusicSyncEffectSelect(effect.id) : null}
+                  aria-disabled="${!enabled && !isT2 ? 'true' : 'false'}"
+                  @click=${() => {
+                    if (isT2) {
+                      if (enabled) void this._setT2Music(entities, true, effect.id);
+                      else this._t2MusicEffect = effect.id;
+                    } else if (enabled) {
+                      void this._handleMusicSyncEffectSelect(effect.id);
+                    }
+                  }}
                 >
                   <div class="preset-icon">
                     <div
@@ -4507,10 +4639,7 @@ export class AqaraPanel extends LitElement {
     this._musicSyncEnabled = enabled;
 
     // Get T1 Strip entities from selection
-    const stripEntities = this._prefs.state.selectedEntities.filter(entityId => {
-      const dt = this._getEntityDeviceType(entityId);
-      return dt === 't1_strip';
-    });
+    const stripEntities = this._getStripEntities('t1_strip');
     if (stripEntities.length === 0) return;
 
     await this.hass.callService('aqara_advanced_lighting', 'set_music_sync', {
@@ -4525,10 +4654,7 @@ export class AqaraPanel extends LitElement {
     this._musicSyncSensitivity = sensitivity;
     if (!this._musicSyncEnabled) return;
 
-    const stripEntities = this._prefs.state.selectedEntities.filter(entityId => {
-      const dt = this._getEntityDeviceType(entityId);
-      return dt === 't1_strip';
-    });
+    const stripEntities = this._getStripEntities('t1_strip');
     if (stripEntities.length === 0) return;
 
     await this.hass.callService('aqara_advanced_lighting', 'set_music_sync', {
@@ -4543,10 +4669,7 @@ export class AqaraPanel extends LitElement {
     this._musicSyncEffect = effect;
     if (!this._musicSyncEnabled) return;
 
-    const stripEntities = this._prefs.state.selectedEntities.filter(entityId => {
-      const dt = this._getEntityDeviceType(entityId);
-      return dt === 't1_strip';
-    });
+    const stripEntities = this._getStripEntities('t1_strip');
     if (stripEntities.length === 0) return;
 
     await this.hass.callService('aqara_advanced_lighting', 'set_music_sync', {
@@ -4555,6 +4678,13 @@ export class AqaraPanel extends LitElement {
       sensitivity: this._musicSyncSensitivity,
       audio_effect: effect,
     });
+  }
+
+  private _patternSupportsDevice(preset: SegmentPatternPreset, type: string): boolean {
+    return this._getSelectedLights().some(id =>
+      this._getEntityDeviceType(id) === type &&
+      preset.device_types.includes(this._supportedEntities.get(id)?.model_id || ''),
+    );
   }
 
   private _renderSegmentPatternsSection(title: string, builtinPresets: SegmentPatternPreset[], deviceType: string) {
@@ -4600,7 +4730,7 @@ export class AqaraPanel extends LitElement {
           )}
           ${sortedBuiltinPresets.map(
             (preset) => html`
-              <div class="preset-button builtin-preset ${this._presetEditModeId === preset.id ? 'edit-mode' : ''}" role="button" tabindex="0" aria-label="${preset.name}" @click=${() => { if (this._presetEditModeId === preset.id) { this._presetEditModeId = null; } else { this._activateSegmentPattern(preset); } }} @touchstart=${() => this._handlePresetTouchStart(preset.id)} @touchend=${(e: TouchEvent) => this._handlePresetTouchEnd(e)} @touchmove=${this._handlePresetTouchMove}>
+              <div class="preset-button builtin-preset ${this._presetEditModeId === preset.id ? 'edit-mode' : ''}" role="button" tabindex="0" aria-label="${preset.name}" @click=${() => { if (this._presetEditModeId === preset.id) { this._presetEditModeId = null; } else { this._activateSegmentPattern(preset, deviceType); } }} @touchstart=${() => this._handlePresetTouchStart(preset.id)} @touchend=${(e: TouchEvent) => this._handlePresetTouchEnd(e)} @touchmove=${this._handlePresetTouchMove}>
                 <div class="preset-card-actions preset-card-actions-left">
                   ${this._renderFavoriteStar('segment_pattern', preset.id)}
                 </div>
@@ -4838,7 +4968,7 @@ export class AqaraPanel extends LitElement {
           )}
           ${sortedBuiltinPresets.map(
             (preset) => html`
-              <div class="preset-button builtin-preset ${this._presetEditModeId === preset.id ? 'edit-mode' : ''}" role="button" tabindex="0" aria-label="${preset.name}" @click=${() => { if (this._presetEditModeId === preset.id) { this._presetEditModeId = null; } else { this._activateSegmentSequence(preset); } }} @touchstart=${() => this._handlePresetTouchStart(preset.id)} @touchend=${(e: TouchEvent) => this._handlePresetTouchEnd(e)} @touchmove=${this._handlePresetTouchMove}>
+              <div class="preset-button builtin-preset ${this._presetEditModeId === preset.id ? 'edit-mode' : ''}" role="button" tabindex="0" aria-label="${preset.name}" @click=${() => { if (this._presetEditModeId === preset.id) { this._presetEditModeId = null; } else { this._activateSegmentSequence(preset, deviceType); } }} @touchstart=${() => this._handlePresetTouchStart(preset.id)} @touchend=${(e: TouchEvent) => this._handlePresetTouchEnd(e)} @touchmove=${this._handlePresetTouchMove}>
                 <div class="preset-card-actions preset-card-actions-left">
                   ${this._renderFavoriteStar('segment_sequence', preset.id)}
                 </div>

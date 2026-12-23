@@ -78,6 +78,7 @@ class AqaraLightModel(StrEnum):
     T1M_20_SEGMENT = "ACN031"
     T1M_26_SEGMENT = "ACN032"
     T1_STRIP = "STRIP1"
+    T2_STRIP = "LS-L05E"
     T2_BULB = "ACN003"
 
 class EffectType(StrEnum):
@@ -101,6 +102,18 @@ class EffectType(StrEnum):
 
     # T2 Bulb specific effects
     CANDLELIGHT = "candlelight"
+
+    # T2 Strip specific effects
+    TWINKLE = "twinkle"
+    RAINBOW_FADE = "rainbow_fade"
+    COLOR_FADE = "color_fade"
+    WAVE = "wave"
+    RUNNING_WAVE = "running_wave"
+    HARD_SWITCH = "hard_switch"
+    MARQUEE = "marquee"
+    MARQUEE_FAST = "marquee_fast"
+    COLOR_WIPE = "color_wipe"
+    FILL = "fill"
 
 @dataclass(frozen=True, slots=True)
 class RGBColor:

@@ -1,4 +1,4 @@
-import { LitElement, html, css, PropertyValues } from 'lit';
+import { LitElement, html, nothing, css, PropertyValues } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { HomeAssistant, SegmentSequenceStep, XYColor, UserSegmentSequencePreset, DeviceContext, SegmentSequenceEditorDraft, Translations } from './types';
 import { xyToRgb, rgbToXy } from './color-utils';
@@ -35,6 +35,7 @@ export class SegmentSequenceEditor extends ReorderableStepsMixin(LitElement) {
   @property({ type: Boolean }) public isCompatible = true;
   @property({ type: Boolean }) public previewActive = false;
   @property({ type: Number }) public stripSegmentCount = 10; // Default 2 meters (out-of-box T1 Strip length)
+  @property({ type: Number }) public t2StripSegmentCount = 0;
   @property({ type: Object }) public deviceContext?: DeviceContext;
   @property({ type: Array }) public colorHistory: XYColor[] = [];
   @property({ type: Object }) public draft?: SegmentSequenceEditorDraft;
@@ -289,6 +290,8 @@ export class SegmentSequenceEditor extends ReorderableStepsMixin(LitElement) {
         return 20;
       case 't1m':
         return 26;
+      case 't2_strip':
+        return this.t2StripSegmentCount;
       case 't1_strip':
         return this.stripSegmentCount; // Use value from parent (dynamic or default 10)
       default:
@@ -766,6 +769,7 @@ export class SegmentSequenceEditor extends ReorderableStepsMixin(LitElement) {
   // Note: _colorToHex removed - no longer needed with segment-selector
 
   private async _preview(): Promise<void> {
+    if (!this._getCurrentSegmentCount()) return;
     if (!this.hass || this._previewing) return;
 
     this._previewing = true;
@@ -792,7 +796,7 @@ export class SegmentSequenceEditor extends ReorderableStepsMixin(LitElement) {
   }
 
   private async _save(): Promise<void> {
-    if (!this._name.trim() || this._steps.length === 0) return;
+    if (!this._getCurrentSegmentCount() || !this._name.trim() || this._steps.length === 0) return;
 
     this._saving = true;
     try {
@@ -953,8 +957,20 @@ export class SegmentSequenceEditor extends ReorderableStepsMixin(LitElement) {
       label,
     }));
 
+    if (this.t2StripSegmentCount || this._deviceType === 't2_strip') {
+      deviceOptions.push({
+        value: 't2_strip',
+        label: this.t2StripSegmentCount
+          ? this._localize('devices.t2_strip_segments', { count: String(this.t2StripSegmentCount) })
+          : this._localize('devices.t2_strip'),
+      });
+    }
+
     return html`
       <div class="editor-content">
+        ${this._deviceType === 't2_strip' && !this.t2StripSegmentCount ? html`
+          <ha-alert alert-type="warning">${this._localize('editors.t2_strip_count_unavailable')}</ha-alert>
+        ` : nothing}
         <div class="form-row-triple">
           <div class="form-field">
             <span class="form-label">${this._localize('editors.name_label')}</span>
@@ -1136,7 +1152,7 @@ export class SegmentSequenceEditor extends ReorderableStepsMixin(LitElement) {
             : html`
                 <ha-button
                   @click=${this._preview}
-                  .disabled=${this._previewing || this._steps.length === 0 || !this.hasSelectedEntities || !this.isCompatible || this._hasInvalidGradientSteps()}
+                  .disabled=${!this._getCurrentSegmentCount() || this._previewing || this._steps.length === 0 || !this.hasSelectedEntities || !this.isCompatible || this._hasInvalidGradientSteps()}
                   title=${!this.hasSelectedEntities ? this._localize('editors.tooltip_select_lights_first') : !this.isCompatible ? this._localize('editors.tooltip_light_not_compatible') : this._hasInvalidGradientSteps() ? this._localize('editors.tooltip_fix_gradient_errors') : ''}
                 >
                   <ha-icon icon="mdi:play"></ha-icon>
@@ -1145,7 +1161,7 @@ export class SegmentSequenceEditor extends ReorderableStepsMixin(LitElement) {
               `}
           <ha-button
             @click=${this._save}
-            .disabled=${!this._name.trim() || this._steps.length === 0 || this._saving || this._hasInvalidGradientSteps()}
+            .disabled=${!this._getCurrentSegmentCount() || !this._name.trim() || this._steps.length === 0 || this._saving || this._hasInvalidGradientSteps()}
           >
             <ha-icon icon="mdi:content-save"></ha-icon>
             <span class="btn-text">${this.editMode ? this._localize('editors.update_button') : this._localize('editors.save_button')}</span>

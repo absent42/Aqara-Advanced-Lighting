@@ -16,24 +16,25 @@ export function getCapabilityFlags(deviceTypes: string[]): FilteredPresets {
   const hasT2CCT = deviceTypes.includes('t2_cct');
   const hasT1M = deviceTypes.includes('t1m');
   const hasT1MWhite = deviceTypes.includes('t1m_white');
+  const hasT2Strip = deviceTypes.includes('t2_strip');
   const hasT1Strip = deviceTypes.includes('t1_strip');
   const hasGenericRGB = deviceTypes.includes('generic_rgb');
   const hasGenericCCT = deviceTypes.includes('generic_cct');
 
   return {
     // Effects, segment patterns, segment sequences: Aqara-only (require MQTT)
-    showDynamicEffects: hasSelection && (hasT2 || hasT1M || hasT1Strip),
-    showSegmentPatterns: hasSelection && (hasT1M || hasT1Strip),
-    showSegmentSequences: hasSelection && (hasT1M || hasT1Strip),
+    showDynamicEffects: hasSelection && (hasT2 || hasT1M || hasT1Strip || hasT2Strip),
+    showSegmentPatterns: hasSelection && (hasT1M || hasT1Strip || hasT2Strip),
+    showSegmentSequences: hasSelection && (hasT1M || hasT1Strip || hasT2Strip),
     // CCT sequences: Aqara + generic lights with color_temp support
-    showCCTSequences: hasSelection && (hasT2 || hasT2CCT || hasT1MWhite || hasT1Strip || hasGenericRGB || hasGenericCCT),
+    showCCTSequences: hasSelection && (hasT2 || hasT2CCT || hasT1MWhite || hasT1Strip || hasT2Strip || hasGenericRGB || hasGenericCCT),
     // Dynamic scenes: Any light with color capability (RGB or CCT - backend adapts colors)
-    showDynamicScenes: hasSelection && (hasT2 || hasT2CCT || hasT1M || hasT1MWhite || hasT1Strip || hasGenericRGB || hasGenericCCT),
-    // Music sync: T1 Strip only
-    showMusicSync: hasSelection && hasT1Strip,
+    showDynamicScenes: hasSelection && (hasT2 || hasT2CCT || hasT1M || hasT1MWhite || hasT1Strip || hasT2Strip || hasGenericRGB || hasGenericCCT),
+    showMusicSync: hasSelection && (hasT1Strip || hasT2Strip),
     hasT2,
     hasT1M,
     hasT1Strip,
+    hasT2Strip,
     t2Presets: [],
     t1mPresets: [],
     t1StripPresets: [],
@@ -77,6 +78,7 @@ export function isPresetCompatible(
       case 't1':
         return flags.hasT1M;
       case 't1_strip': return flags.hasT1Strip;
+      case 't2_strip': return flags.hasT2Strip;
       default: return true;
     }
   };

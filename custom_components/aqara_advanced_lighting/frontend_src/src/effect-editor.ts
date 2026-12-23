@@ -18,9 +18,25 @@ interface DraggableColor extends XYColor, ReorderableStepItem {}
 // Effect types available for each device
 const EFFECT_TYPES: Record<string, string[]> = {
   t2_bulb: ['breathing', 'candlelight', 'fading', 'flash'],
+  t2_strip: [
+    'breathing', 'twinkle', 'rainbow_fade', 'color_fade', 'wave', 'running_wave',
+    'hard_switch', 'marquee', 'marquee_fast', 'color_wipe', 'fill',
+  ],
   t1: ['flow1', 'flow2', 'fading', 'hopping', 'breathing', 'rolling'],
   t1m: ['flow1', 'flow2', 'fading', 'hopping', 'breathing', 'rolling'],
   t1_strip: ['breathing', 'rainbow1', 'chasing', 'flash', 'hopping', 'rainbow2', 'flicker', 'dash'],
+};
+
+const T2_STRIP_EFFECT_ICONS: Record<string, string> = {
+  twinkle: 'flicker',
+  rainbow_fade: 'rainbow',
+  color_fade: 'fading',
+  running_wave: 'flow1',
+  hard_switch: 'hopping',
+  marquee: 'chasing',
+  marquee_fast: 'dash',
+  color_wipe: 'flow2',
+  fill: 'rolling',
 };
 
 @customElement('effect-editor')
@@ -198,7 +214,7 @@ export class EffectEditor extends ReorderableStepsMixin(LitElement) {
       this.deviceContext?.deviceType
     ) {
       this._deviceType = this.deviceContext.deviceType;
-      this._effect = '';
+      this._effect = this._deviceType === 't2_strip' ? 'breathing' : '';
       // Default to all segments selected for T1 Strip
       if (this._deviceType === 't1_strip' && !this._segments) {
         this._segments = 'all';
@@ -327,8 +343,7 @@ export class EffectEditor extends ReorderableStepsMixin(LitElement) {
   private _handleDeviceTypeChange(e: CustomEvent): void {
     this._deviceType = e.detail.value || 't2_bulb';
     this._hasUserInteraction = true;
-    // Reset effect to empty so user must select from new device's effects
-    this._effect = '';
+    this._effect = this._deviceType === 't2_strip' ? 'breathing' : '';
     // Default to all segments selected for T1 Strip
     if (this._deviceType === 't1_strip' && !this._segments) {
       this._segments = 'all';
@@ -477,7 +492,8 @@ export class EffectEditor extends ReorderableStepsMixin(LitElement) {
 
 
   private _getEffectIconUrl(effect: string): string {
-    return `/api/aqara_advanced_lighting/icons/${effect}.svg`;
+    const icon = this._deviceType === 't2_strip' ? T2_STRIP_EFFECT_ICONS[effect] ?? effect : effect;
+    return `/api/aqara_advanced_lighting/icons/${icon}.svg`;
   }
 
   private _selectEffect(effect: string): void {
@@ -501,7 +517,7 @@ export class EffectEditor extends ReorderableStepsMixin(LitElement) {
       data.effect_segments = this._segments;
     }
 
-    if (this._audioEnabled && this._audioEntity) {
+    if (this._deviceType !== 't2_strip' && this._audioEnabled && this._audioEntity) {
       data.audio_config = {
         audio_entity: this._audioEntity,
         audio_sensitivity: this._audioSensitivity,
@@ -583,6 +599,7 @@ export class EffectEditor extends ReorderableStepsMixin(LitElement) {
       label,
     }));
 
+    deviceOptions.push({ value: 't2_strip', label: this._localize('devices.t2_strip') });
     const availableEffects = EFFECT_TYPES[this._deviceType] || [];
     const showSegments = this._deviceType === 't1_strip';
 
@@ -689,12 +706,13 @@ export class EffectEditor extends ReorderableStepsMixin(LitElement) {
         <div class="form-section">
           <span class="form-label">${this._localize('editors.effect_label')}</span>
           <div class="effect-grid">
-            ${availableEffects.map(
-              (effect) => html`
+            ${availableEffects.map((effect) => {
+              const label = effect.replace(/_/g, ' ');
+              return html`
                 <div
                   class="effect-icon-btn ${this._effect === effect ? 'selected' : ''}"
                   @click=${() => this._selectEffect(effect)}
-                  title=${effect}
+                  title=${label}
                 >
                   <div
                     class="effect-icon"
@@ -703,10 +721,10 @@ export class EffectEditor extends ReorderableStepsMixin(LitElement) {
                       mask-image: url('${this._getEffectIconUrl(effect)}');
                     "
                   ></div>
-                  <span>${effect}</span>
+                  <span>${label}</span>
                 </div>
-              `
-            )}
+              `;
+            })}
           </div>
         </div>
 
@@ -772,7 +790,7 @@ export class EffectEditor extends ReorderableStepsMixin(LitElement) {
           </div>
         </div>
 
-        ${this._deviceType !== 't2_bulb' && this._deviceType !== 't2_cct' ? html`
+        ${this._deviceType !== 't2_bulb' && this._deviceType !== 't2_cct' && this._deviceType !== 't2_strip' ? html`
         <!-- Audio Reactive Section -->
         <div class="form-section">
           <div class="form-section boolean-left">

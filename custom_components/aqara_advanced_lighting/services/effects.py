@@ -44,6 +44,7 @@ from ..const import (
     EVENT_ATTR_PRESET,
     EVENT_EFFECT_ACTIVATED,
     EVENT_EFFECT_STOPPED,
+    MODEL_T2_STRIP,
     PRESET_TYPE_EFFECT,
     T2_RGB_MODELS,
     brightness_percent_to_device,
@@ -375,6 +376,13 @@ async def handle_set_dynamic_effect(hass: HomeAssistant, call: ServiceCall) -> N
                 },
             )
 
+        if aqara_device.model_id == MODEL_T2_STRIP and any(
+            color.r == color.g == color.b == 0 for color in colors
+        ):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="t2_strip_effect_colors",
+            )
+
         # Check if device supports effect_segments parameter
         entity_segments = segments
         if entity_segments and not supports_effect_segments(aqara_device.model_id):
@@ -409,7 +417,7 @@ async def handle_set_dynamic_effect(hass: HomeAssistant, call: ServiceCall) -> N
     # Validate T2 exclusion for audio-reactive effects
     if audio_config is not None:
         for entity_id, _, aqara_device, _, _, _ in validated_entities:
-            if aqara_device.model_id in T2_RGB_MODELS:
+            if aqara_device.model_id in T2_RGB_MODELS or aqara_device.model_id == MODEL_T2_STRIP:
                 raise ServiceValidationError(
                     translation_domain=DOMAIN,
                     translation_key="audio_effect_t2_not_supported",
@@ -417,6 +425,11 @@ async def handle_set_dynamic_effect(hass: HomeAssistant, call: ServiceCall) -> N
                         "device": aqara_device.name,
                     },
                 )
+
+    # T2 strip previews are applied after standard light writes.
+    t2_strip_entities = {
+        item[0] for item in validated_entities if item[2].model_id == MODEL_T2_STRIP
+    }
 
     # Second pass: process each validated entity
     for (
@@ -458,6 +471,15 @@ async def handle_set_dynamic_effect(hass: HomeAssistant, call: ServiceCall) -> N
         # Capture current state before applying effect
         entity_state_manager.capture_state(entity_id, aqara_device.name)
 
+        if entity_id in t2_strip_entities:
+            await _ensure_light_on(hass, entity_id, turn_on)
+            if brightness is not None:
+                await hass.services.async_call(
+                    "light", "turn_on",
+                    {"entity_id": entity_id, "brightness": brightness},
+                    blocking=True, context=_get_context_and_record(hass, entity_id),
+                )
+
         # Create dynamic effect
         dynamic_effect = DynamicEffect(
             effect=effect,
@@ -481,7 +503,13 @@ async def handle_set_dynamic_effect(hass: HomeAssistant, call: ServiceCall) -> N
     for entry_id, group_data in instance_groups.items():
         group_backend = group_data["backend"]
         group_state_manager = group_data["state_manager"]
-        group_entities = group_data["entities"]
+        group_entities = []
+        for entity_id, dynamic_effect in group_data["entities"]:
+            if entity_id in t2_strip_entities:
+                await group_backend.async_send_effect(entity_id, dynamic_effect)
+                all_entities_published.append((entity_id, dynamic_effect, group_state_manager))
+            else:
+                group_entities.append((entity_id, dynamic_effect))
 
         if sync and len(group_entities) > 1:
             # Synchronized mode - send to all devices in this instance in parallel
@@ -512,6 +540,7 @@ async def handle_set_dynamic_effect(hass: HomeAssistant, call: ServiceCall) -> N
         turn_on_tasks = [
             _ensure_light_on(hass, entity_id, True)
             for entity_id, _, _, _, _, _ in validated_entities
+            if entity_id not in t2_strip_entities
         ]
         if turn_on_tasks:
             await asyncio.gather(*turn_on_tasks, return_exceptions=True)
@@ -534,7 +563,11 @@ async def handle_set_dynamic_effect(hass: HomeAssistant, call: ServiceCall) -> N
     # Set brightness using HA service if specified (in parallel for all entities)
     if brightness is not None:
         brightness_tasks = []
-        for entity_id, _, _ in all_entities_published:
+        brightness_entities = [
+            entity_id for entity_id, _, _ in all_entities_published
+            if entity_id not in t2_strip_entities
+        ]
+        for entity_id in brightness_entities:
             brightness_tasks.append(
                 hass.services.async_call(
                     "light",
@@ -552,7 +585,7 @@ async def handle_set_dynamic_effect(hass: HomeAssistant, call: ServiceCall) -> N
             )
             for idx, result in enumerate(results):
                 if isinstance(result, Exception):
-                    entity_id = all_entities_published[idx][0]
+                    entity_id = brightness_entities[idx]
                     _LOGGER.warning(
                         "Failed to set brightness for %s: %s", entity_id, result
                     )
@@ -661,6 +694,9 @@ async def handle_stop_effect(hass: HomeAssistant, call: ServiceCall) -> None:
             ctx = _get_context_and_record(hass, entity_id)
             restored = False
 
+            if aqara_device.model_id == MODEL_T2_STRIP:
+                await entity_backend.async_stop_effect(entity_id)
+
             if restore_state:
                 restored = await entity_state_manager.async_restore_entity_state(
                     entity_id,
@@ -672,7 +708,7 @@ async def handle_stop_effect(hass: HomeAssistant, call: ServiceCall) -> None:
                 _LOGGER.info(
                     "Stopped effect and restored previous state for %s", entity_id
                 )
-            else:
+            elif aqara_device.model_id != MODEL_T2_STRIP:
                 # No saved state - stop effect with a default warm white RGB color
                 await hass.services.async_call(
                     "light",
@@ -702,5 +738,7 @@ async def handle_stop_effect(hass: HomeAssistant, call: ServiceCall) -> None:
             if entity_controller:
                 await entity_controller.check_and_resume_solar(entity_id)
         except Exception as ex:
+            if aqara_device.model_id == MODEL_T2_STRIP:
+                raise
             _LOGGER.warning("Failed to stop effect for %s: %s", entity_id, ex)
             continue

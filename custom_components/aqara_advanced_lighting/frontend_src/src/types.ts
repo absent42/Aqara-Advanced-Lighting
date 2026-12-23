@@ -164,6 +164,7 @@ export interface SegmentSequenceStep {
 
 export interface SegmentSequencePreset {
   id: string;
+  device_types?: string[];
   name: string;
   icon?: string;
   steps: SegmentSequenceStep[];
@@ -207,6 +208,7 @@ export interface PresetsData {
     t2_bulb: DynamicEffectPreset[];
     t1m: DynamicEffectPreset[];
     t1_strip: DynamicEffectPreset[];
+    t2_strip?: DynamicEffectPreset[];
   };
   segment_patterns: SegmentPatternPreset[];
   cct_sequences: CCTSequencePreset[];
@@ -224,6 +226,7 @@ export interface FilteredPresets {
   hasT2: boolean;
   hasT1M: boolean;
   hasT1Strip: boolean;
+  hasT2Strip: boolean;
   t2Presets: DynamicEffectPreset[];
   t1mPresets: DynamicEffectPreset[];
   t1StripPresets: DynamicEffectPreset[];

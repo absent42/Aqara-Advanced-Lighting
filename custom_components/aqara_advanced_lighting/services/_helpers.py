@@ -23,6 +23,7 @@ from ..const import (
     DATA_SEGMENT_ZONE_STORE,
     DOMAIN,
     MODEL_T1_STRIP,
+    MODEL_T2_STRIP,
     T1_STRIP_DEFAULT_SEGMENT_COUNT,
     T1_STRIP_SEGMENTS_PER_METER,
 )
@@ -600,7 +601,7 @@ def _get_t1_strip_length_from_registry(
 # Cleared only on HA restart; strip length rarely changes at runtime.
 _t1_strip_segment_cache: dict[str, int] = {}
 
-def _get_actual_segment_count(
+async def _get_actual_segment_count(
     hass: HomeAssistant, entity_id: str, model_id: str
 ) -> int:
     """Get actual segment count for a device, considering T1 Strip variable length.
@@ -609,6 +610,13 @@ def _get_actual_segment_count(
     Falls back to reasonable defaults if unavailable. Results for T1 Strip
     are cached since physical strip length rarely changes.
     """
+    if model_id == MODEL_T2_STRIP:
+        from ..mqtt_backend import MQTTBackend
+
+        backend, _, _ = _get_instance_components_for_entity(hass, entity_id)
+        if isinstance(backend, MQTTBackend):
+            return await backend.async_get_t2_strip_segment_count(entity_id)
+
     base_count = get_segment_count(model_id)
     if base_count != 0:
         return base_count

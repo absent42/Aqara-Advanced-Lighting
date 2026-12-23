@@ -18,6 +18,7 @@ from ..const import (
     ATTR_RESTORE_STATE,
     ATTR_SKIP_FIRST_IN_LOOP,
     ATTR_TURN_ON,
+    DATA_ACTIVE_MUSIC_SYNC,
     DATA_ENTITY_CONTROLLER,
     DATA_SEGMENT_SEQUENCE_MANAGER,
     DOMAIN,
@@ -25,6 +26,7 @@ from ..const import (
     LOOP_MODE_COUNT,
     LOOP_MODE_ONCE,
     MAX_SEQUENCE_STEPS,
+    MODEL_T2_STRIP,
     PRESET_TYPE_SEGMENT_SEQUENCE,
     brightness_percent_to_device,
 )
@@ -59,6 +61,7 @@ async def handle_start_segment_sequence(hass: HomeAssistant, call: ServiceCall) 
         else None
     )
     preset: str | None = call.data.get(ATTR_PRESET)
+    builtin_models: list[str] | None = None
 
     # Handle preset or manual configuration
     if preset:
@@ -104,6 +107,7 @@ async def handle_start_segment_sequence(hass: HomeAssistant, call: ServiceCall) 
             )
         elif preset in SEGMENT_SEQUENCE_PRESETS:
             preset_data = SEGMENT_SEQUENCE_PRESETS[preset]
+            builtin_models = preset_data.get("device_types", [])
         else:
             raise ServiceValidationError(
                 translation_domain=DOMAIN,
@@ -274,6 +278,7 @@ async def handle_start_segment_sequence(hass: HomeAssistant, call: ServiceCall) 
         str, dict
     ] = {}  # entry_id -> {manager, entities, turn_on_data}
 
+    t2_music_targets = {}
     for entity_id in resolved_entity_ids:
         # Get the correct instance components for this entity
         entity_backend, entity_state_manager, entry_id = (
@@ -306,6 +311,25 @@ async def handle_start_segment_sequence(hass: HomeAssistant, call: ServiceCall) 
                 translation_placeholders={"entity_id": entity_id},
             )
 
+        if builtin_models is not None and (
+            (builtin_models and aqara_device.model_id not in builtin_models)
+            or (not builtin_models and aqara_device.model_id == MODEL_T2_STRIP)
+        ):
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="preset_not_compatible",
+                translation_placeholders={
+                    "preset": preset or "",
+                    "device": aqara_device.name,
+                    "model": aqara_device.model_id,
+                },
+            )
+
+        if aqara_device.model_id == MODEL_T2_STRIP:
+            active_music = instance_data.get(DATA_ACTIVE_MUSIC_SYNC, {})
+            if entity_id in active_music:
+                t2_music_targets[entity_id] = (entity_backend, active_music)
+
         # Add to instance group
         if entry_id not in instance_groups:
             instance_groups[entry_id] = {
@@ -319,6 +343,11 @@ async def handle_start_segment_sequence(hass: HomeAssistant, call: ServiceCall) 
 
     # Capture state for all entities before starting sequence
     for entity_id in resolved_entity_ids:
+        if entity_id in t2_music_targets:
+            backend, active_music = t2_music_targets[entity_id]
+            await backend.async_stop_music_sync(entity_id)
+            active_music.pop(entity_id, None)
+            continue  # Preserve the state captured before music sync.
         try:
             _, entity_state_manager, _ = (
                 _get_instance_components_for_entity(hass, entity_id)
@@ -418,7 +447,7 @@ async def handle_stop_segment_sequence(hass: HomeAssistant, call: ServiceCall) -
     # Stop sequence for each entity
     for entity_id in resolved_entity_ids:
         # Get the correct instance components for this entity
-        _, _, entry_id = _get_instance_components_for_entity(hass, entity_id)
+        backend, _, entry_id = _get_instance_components_for_entity(hass, entity_id)
 
         # Get segment manager from the correct instance
         instance_data = hass.data[DOMAIN]["entries"].get(entry_id, {})
@@ -433,6 +462,9 @@ async def handle_stop_segment_sequence(hass: HomeAssistant, call: ServiceCall) -
 
         try:
             await segment_manager.stop_sequence(entity_id)
+            device = backend.get_device_for_entity(entity_id)
+            if restore_state and device and device.model_id == MODEL_T2_STRIP:
+                await backend.async_stop_effect(entity_id)
             _LOGGER.info("Stopped segment sequence for %s", entity_id)
         except Exception as ex:
             _LOGGER.warning(
@@ -447,7 +479,7 @@ async def handle_stop_segment_sequence(hass: HomeAssistant, call: ServiceCall) -
                     _get_instance_components_for_entity(hass, entity_id)
                 )
                 restored = await entity_state_manager.async_restore_entity_state(
-                    entity_id, blocking=False
+                    entity_id, blocking=False, context=_get_context_and_record(hass, entity_id)
                 )
                 if restored:
                     _LOGGER.debug(

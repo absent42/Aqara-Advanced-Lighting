@@ -1,3 +1,4 @@
+import { T2_STRIP_MODEL_ID } from '../entity-utils';
 /**
  * Resolves an array of FavoritePresetRef into concrete preset objects.
  * Ported from aqara-panel.ts:481-551 (`_getResolvedFavoritePresets`).
@@ -49,7 +50,7 @@ export function resolveFavorites(
 
     switch (ref.type) {
       case 'effect': {
-        for (const key of ['t2_bulb', 't1m', 't1_strip'] as const) {
+        for (const key of ['t2_bulb', 't1m', 't1_strip', 't2_strip'] as const) {
           const found = presets.dynamic_effects?.[key]?.find(p => p.id === ref.id);
           if (found) { preset = found; deviceType = key; break; }
         }
@@ -64,7 +65,9 @@ export function resolveFavorites(
         break;
       }
       case 'segment_pattern': {
-        preset = presets.segment_patterns?.find(p => p.id === ref.id) || null;
+        const builtin = presets.segment_patterns?.find(p => p.id === ref.id);
+        preset = builtin || null;
+        if (builtin?.device_types?.length === 1 && builtin.device_types[0] === T2_STRIP_MODEL_ID) deviceType = 't2_strip';
         if (!preset) {
           const userPreset = userPresets.segment_pattern_presets?.find(p => p.id === ref.id);
           if (userPreset) {
@@ -84,7 +87,15 @@ export function resolveFavorites(
         break;
       }
       case 'segment_sequence': {
-        preset = presets.segment_sequences?.find(p => p.id === ref.id) || null;
+        const builtin = presets.segment_sequences?.find(p => p.id === ref.id);
+        preset = builtin || null;
+        if (builtin?.device_types?.length === 1 && builtin.device_types[0] === T2_STRIP_MODEL_ID) {
+          deviceType = 't2_strip';
+        } else if (builtin && !builtin.device_types?.includes(T2_STRIP_MODEL_ID) &&
+          deviceTypes.every(type => type === 't2_strip') && !options.skipCompatibility) {
+          preset = null;
+          break;
+        }
         if (!preset) {
           const userPreset = userPresets.segment_sequence_presets?.find(p => p.id === ref.id);
           if (userPreset) {
